@@ -103,6 +103,7 @@ export async function getLiveOpenLoops(): Promise<OpenLoopsSnapshot & { live: bo
     const parsed = parseLoopFields(r);
     return {
       id: r.id,
+      short_id: r.id.slice(0, 8),
       why: parsed.why,
       canonical: parsed.canonical,
       resume: parsed.resume,

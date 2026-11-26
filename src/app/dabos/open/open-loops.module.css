@@ -741,6 +741,47 @@
   background: var(--ol-ink);
   color: #fff;
 }
+.searchWrap {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 14rem;
+  min-width: 12rem;
+  max-width: 22rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.5rem;
+  background: var(--ol-card);
+  border: 1px solid var(--ol-line);
+}
+.searchLabel {
+  font-family: var(--ol-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--ol-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ol-ink);
+  font-family: var(--ol-mono);
+  font-size: 0.82rem;
+  outline: none;
+}
+.searchInput::placeholder {
+  color: #8a97a6;
+}
+.shortId {
+  font-family: var(--ol-mono);
+  font-weight: 700;
+  font-size: 0.78em;
+  color: var(--ol-open);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
 .urgencyList {
   display: flex;
   flex-direction: column;

@@ -158,6 +158,8 @@ export const SEGMENT_LABELS: Record<OpenLoopSegment, string> = {
 
 export type OpenLoopItem = {
   id: string;
+  /** First 8 of Neon uuid (or drain id when snapshot-only). Ctrl+F / filter target. */
+  short_id?: string;
   why: string;
   canonical: string;
   resume: string;
@@ -171,6 +173,14 @@ export type OpenLoopItem = {
   priority_reason?: string | null;
   created_at?: string;
 };
+
+/** Visible Ctrl+F id: Neon uuid prefix, else full snapshot/drain id (do not chop slugs). */
+export function loopShortId(item: Pick<OpenLoopItem, 'id' | 'short_id'>): string {
+  if (item.short_id) return item.short_id;
+  const id = item.id ?? '';
+  const uuidish = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id);
+  return uuidish ? id.slice(0, 8) : id;
+}
 
 export type OpenLoopsGoals = {
   closed_share_target: number;

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { OpenLoopItem, OpenLoopsSnapshot } from '@/lib/dabos/open-loops';
 import { priorityLabel } from '@/lib/dabos/priority-bands';
-import { closedShare, itemDept, resolveGoals } from '@/lib/dabos/open-loops';
+import { closedShare, itemDept, loopShortId, resolveGoals } from '@/lib/dabos/open-loops';
 import {
   DCO_DIVISION_IDS,
   DIVISION_BAND_TITLE,
@@ -101,9 +101,14 @@ function loopPrompt(item: OpenLoopItem): string | undefined {
 
 function LoopDetailFields({ item, showEmpty = false }: { item: OpenLoopItem; showEmpty?: boolean }) {
   const prompt = loopPrompt(item);
+  const sid = loopShortId(item);
   const hasExtra = Boolean(item.canonical || item.resume || prompt || item.priority_reason);
   return (
     <>
+      <span className={styles.popCanonical}>
+        Neon: <span className={styles.shortId}>{sid}</span>
+        {item.id.length > 8 && item.id.includes('-') ? ` · ${item.id}` : ''}
+      </span>
       {item.priority_reason ? (
         <span className={styles.popCanonical}>{priorityLabel(item.priority)} — {item.priority_reason}</span>
       ) : null}
@@ -150,7 +155,10 @@ function TaskPopover({
             <li key={item.id} className={styles.popItem}>
               <span className={`${styles.popDot} ${styles[`popDot_${item.heat}`]}`} aria-hidden />
               <div className={styles.popBody}>
-                <span className={styles.popText}>{loopTitle(item)}</span>
+                <span className={styles.popText}>
+                  <span className={styles.shortId}>{loopShortId(item)}</span>{' '}
+                  {loopTitle(item)}
+                </span>
                 <LoopDetailFields item={item} />
               </div>
               <span className={styles.popMeta}>
@@ -399,10 +407,19 @@ function PrayerDrum({
   );
 }
 
+function itemMatchesQuery(item: OpenLoopItem, q: string): boolean {
+  if (!q) return true;
+  const hay = `${loopShortId(item)} ${item.id} ${loopTitle(item)} ${item.why} ${item.canonical} ${item.resume}`.toLowerCase();
+  return hay.includes(q);
+}
+
 /** Live query order is priority, then created_at. Within a priority, created_at ascending. */
-function loopsInPriorityOrder(data: OpenLoopsSnapshot, heat: HeatFilter): OpenLoopItem[] {
+function loopsInPriorityOrder(data: OpenLoopsSnapshot, heat: HeatFilter, query = ''): OpenLoopItem[] {
   const all = [...data.hot, ...data.open, ...data.ship];
-  const filtered = heat === 'all' ? all : all.filter((i) => i.heat === heat);
+  const q = query.trim().toLowerCase();
+  const filtered = (heat === 'all' ? all : all.filter((i) => i.heat === heat)).filter((i) =>
+    itemMatchesQuery(i, q)
+  );
   return filtered.toSorted((a, b) => {
     const pa = a.priority == null ? Number.POSITIVE_INFINITY : a.priority;
     const pb = b.priority == null ? Number.POSITIVE_INFINITY : b.priority;
@@ -441,16 +458,20 @@ function prioritySections(items: OpenLoopItem[]): { key: string; label: string; 
 function UrgencyList({
   data,
   heat,
+  query,
 }: {
   data: OpenLoopsSnapshot;
   heat: HeatFilter;
+  query: string;
 }) {
-  const sections = prioritySections(loopsInPriorityOrder(data, heat));
+  const sections = prioritySections(loopsInPriorityOrder(data, heat, query));
 
   return (
     <div className={styles.urgencyList} aria-label="Open loops by priority">
       {sections.length === 0 ? (
-        <p className={styles.urgencyEmpty}>Nothing in this filter.</p>
+        <p className={styles.urgencyEmpty}>
+          {query.trim() ? `No loops match “${query.trim()}”.` : 'Nothing in this filter.'}
+        </p>
       ) : null}
       {sections.map((section) => (
         <details key={section.key} className={styles.urgencySection} open>
@@ -465,7 +486,10 @@ function UrgencyList({
                 <details className={styles.urgencyItem}>
                   <summary className={styles.urgencyItemSummary}>
                     <span className={styles.urgencyChevron} aria-hidden />
-                    <span className={styles.urgencyWhy}>{loopTitle(item)}</span>
+                    <span className={styles.urgencyWhy}>
+                      <span className={styles.shortId}>{loopShortId(item)}</span>{' '}
+                      {loopTitle(item)}
+                    </span>
                     <span className={styles.urgencyMeta}>
                       {itemDept(item)}
                       {item.status ? ` · ${item.status}` : ''}
@@ -501,6 +525,7 @@ export function OpenLoopsBoard({
   const [heat, setHeat] = useState<HeatFilter>('all');
   /** Founder default = list; Deep = 3D drum (PRD-014 Phase B). */
   const [view, setView] = useState<'list' | 'drum'>('list');
+  const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -511,14 +536,17 @@ export function OpenLoopsBoard({
 
   const byDept = useMemo(() => {
     const all = [...data.hot, ...data.open, ...data.ship];
-    const filtered = heat === 'all' ? all : all.filter((i) => i.heat === heat);
+    const q = query.trim().toLowerCase();
+    const filtered = (heat === 'all' ? all : all.filter((i) => i.heat === heat)).filter((i) =>
+      itemMatchesQuery(i, q)
+    );
     const m = new Map<string, OpenLoopItem[]>();
     for (const i of filtered) {
       const d = itemDept(i);
       m.set(d, [...(m.get(d) ?? []), i]);
     }
     return m;
-  }, [data, heat]);
+  }, [data, heat, query]);
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
@@ -638,10 +666,21 @@ export function OpenLoopsBoard({
           </button>
         </div>
         <AimRow data={data} heat={heat} setHeat={setHeat} live={live} />
+        <label className={styles.searchWrap}>
+          <span className={styles.searchLabel}>Find</span>
+          <input
+            type="search"
+            className={styles.searchInput}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="title or short id (e.g. d5a8e059)"
+            aria-label="Filter open loops by title or Neon short id"
+          />
+        </label>
       </header>
 
       {view === 'list' ? (
-        <UrgencyList data={data} heat={heat} />
+        <UrgencyList data={data} heat={heat} query={query} />
       ) : (
         <div className={styles.drumWrap}>
           <div className={styles.boardDrum}>
