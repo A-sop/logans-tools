@@ -1,5 +1,5 @@
 import type { Sql } from '@/lib/dabos/db';
-
+import { flipBlockedDependents } from '@/lib/dabos/flip-blocked-dependents';
 import {
   postGfpWeeklyStats,
   resolveGfpStatWeek,
@@ -96,6 +96,7 @@ export async function executeResearchTask(sql: Sql, taskId: string): Promise<Res
     UPDATE tasks SET status = 'done', completed_at = NOW(), updated_at = NOW()
     WHERE id = ${taskId}::uuid
   `;
+  await flipBlockedDependents(sql, taskId);
 
   return {
     ok: true,
@@ -184,6 +185,7 @@ export async function executeGfpWeeklyStatsTask(
       UPDATE tasks SET status = 'done', completed_at = NOW(), updated_at = NOW()
       WHERE id = ${taskId}::uuid
     `;
+    await flipBlockedDependents(sql, taskId);
 
     return {
       ok: true,

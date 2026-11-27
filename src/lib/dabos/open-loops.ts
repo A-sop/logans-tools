@@ -175,8 +175,9 @@ export type OpenLoopItem = {
   /** Named blocker prose from ingest_meta (status=blocked). */
   blocked_reason?: string | null;
   /**
-   * Resolved blocked_by entries for UI: founder-a5 stays the label;
-   * UUIDs become short id + title.
+   * Resolved blocked_by entries for UI: founder-a5 → plain
+   * "Waiting on Founder (send / pay / sign / approve)"; UUIDs → short id + title.
+   * JSON/machine token remains founder-a5 in ingest_meta.
    */
   blocked_by_labels?: string[];
 };

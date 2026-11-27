@@ -133,7 +133,10 @@ export async function getLiveOpenLoops(): Promise<OpenLoopsSnapshot & { live: bo
 
   function labelsFor(meta: Record<string, unknown> | null): string[] {
     return blockedByTokens(meta).map((token) => {
-      if (token === 'founder-a5') return 'founder-a5';
+      // Machine token stays founder-a5 in ingest_meta; humans see plain English on /open.
+      if (token === 'founder-a5') {
+        return 'Waiting on Founder (send / pay / sign / approve)';
+      }
       if (UUID_RE.test(token)) {
         const title = titleById.get(token);
         const short = token.slice(0, 8);

@@ -102,7 +102,15 @@ function loopPrompt(item: OpenLoopItem): string | undefined {
 function LoopDetailFields({ item, showEmpty = false }: { item: OpenLoopItem; showEmpty?: boolean }) {
   const prompt = loopPrompt(item);
   const sid = loopShortId(item);
-  const blockedBy = item.blocked_by_labels?.length ? item.blocked_by_labels.join('; ') : '';
+  const blockedByLabels = item.blocked_by_labels ?? [];
+  const blockedBy = blockedByLabels.length ? blockedByLabels.join('; ') : '';
+  // Plain founder-a5 label is already a full sentence — do not prefix "Waiting on:" again.
+  const waitingOnDisplay =
+    blockedByLabels.length === 1 && blockedByLabels[0].startsWith('Waiting on ')
+      ? blockedByLabels[0]
+      : blockedBy
+        ? `Waiting on: ${blockedBy}`
+        : '';
   const hasExtra = Boolean(
     item.canonical || item.resume || prompt || item.priority_reason || item.blocked_reason || blockedBy
   );
@@ -118,7 +126,7 @@ function LoopDetailFields({ item, showEmpty = false }: { item: OpenLoopItem; sho
       {item.blocked_reason ? (
         <span className={styles.popBlocked}>Blocked: {item.blocked_reason}</span>
       ) : null}
-      {blockedBy ? <span className={styles.popBlockedBy}>Waiting on: {blockedBy}</span> : null}
+      {waitingOnDisplay ? <span className={styles.popBlockedBy}>{waitingOnDisplay}</span> : null}
       {item.canonical ? <span className={styles.popCanonical}>SSOT: {item.canonical}</span> : null}
       {item.resume ? <span className={styles.popResume}>Resume: {item.resume}</span> : null}
       {prompt ? <span className={styles.popPrompt}>{prompt}</span> : null}
@@ -503,7 +511,12 @@ function UrgencyList({
                       {` · ${item.heat}`}
                       {item.created_at ? ` · ${ageLabel(item.created_at)}` : ''}
                       {item.blocked_by_labels?.length
-                        ? ` · wait ${item.blocked_by_labels.map((l) => l.split(' · ')[0]).join(', ')}`
+                        ? ` · ${item.blocked_by_labels
+                            .map((l) => {
+                              const head = l.split(' · ')[0];
+                              return head.startsWith('Waiting on ') ? head : `wait ${head}`;
+                            })
+                            .join(', ')}`
                         : ''}
                     </span>
                     <span className={styles.urgencyDetailsHint}>Details</span>

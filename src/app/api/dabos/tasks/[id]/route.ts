@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { dabosDbUnavailable, jsonError, requireDabosDb } from '@/lib/dabos/api-utils';
 import { requireDabosAuth } from '@/lib/dabos/clerk-auth';
 import { getDabosSql } from '@/lib/dabos/db';
+import { flipBlockedDependents } from '@/lib/dabos/flip-blocked-dependents';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -90,5 +91,12 @@ export async function PATCH(request: Request, context: RouteContext) {
     RETURNING *
   `;
 
-  return NextResponse.json({ task: rows[0] });
+  const task = rows[0];
+  let flipped_dependents: Awaited<ReturnType<typeof flipBlockedDependents>>['flipped'] | undefined;
+  if (input.status === 'done' || input.status === 'cancelled') {
+    const flip = await flipBlockedDependents(sql, id);
+    flipped_dependents = flip.flipped;
+  }
+
+  return NextResponse.json({ task, flipped_dependents });
 }
