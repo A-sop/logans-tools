@@ -69,6 +69,24 @@ function asDept(id: string | null): OpenLoopDept {
   return (DEPT_ORDER as string[]).includes(id ?? '') ? (id as OpenLoopDept) : 'Dept21';
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function blockedByTokens(meta: Record<string, unknown> | null): string[] {
+  const raw = meta?.blocked_by;
+  if (Array.isArray(raw)) {
+    return raw.map((x) => String(x).trim()).filter(Boolean);
+  }
+  if (typeof raw === 'string' && raw.trim()) return [raw.trim()];
+  return [];
+}
+
+function blockedReason(meta: Record<string, unknown> | null): string | null {
+  const r = meta?.blocked_reason;
+  if (typeof r === 'string' && r.trim()) return r.trim();
+  return null;
+}
+
 /**
  * Live open-loops data from Neon `tasks` (open statuses, grouped by department).
  * Goals (aim targets) still come from the static config in the snapshot file.
@@ -98,9 +116,42 @@ export async function getLiveOpenLoops(): Promise<OpenLoopsSnapshot & { live: bo
     GROUP BY department_id
   `) as { department_id: string | null; closed_all: number; closed_7d: number }[];
 
+  const blockerIds = [
+    ...new Set(
+      rows.flatMap((r) => blockedByTokens(r.ingest_meta).filter((t) => UUID_RE.test(t)))
+    ),
+  ];
+  const titleById = new Map<string, string>();
+  if (blockerIds.length > 0) {
+    const titleRows = (await sql`
+      SELECT id::text AS id, COALESCE(NULLIF(btrim(title), ''), '(untitled)') AS title
+      FROM tasks
+      WHERE id = ANY(${blockerIds}::uuid[])
+    `) as { id: string; title: string }[];
+    for (const t of titleRows) titleById.set(t.id, t.title);
+  }
+
+  function labelsFor(meta: Record<string, unknown> | null): string[] {
+    return blockedByTokens(meta).map((token) => {
+      if (token === 'founder-a5') return 'founder-a5';
+      if (UUID_RE.test(token)) {
+        const title = titleById.get(token);
+        const short = token.slice(0, 8);
+        if (title) {
+          const clipped = title.length > 48 ? `${title.slice(0, 48)}…` : title;
+          return `${short} · ${clipped}`;
+        }
+        return short;
+      }
+      return token;
+    });
+  }
+
   const since = new Date(Date.now() - 7 * 864e5);
   const items: OpenLoopItem[] = rows.map((r) => {
     const parsed = parseLoopFields(r);
+    const reason = blockedReason(r.ingest_meta);
+    const labels = labelsFor(r.ingest_meta);
     return {
       id: r.id,
       short_id: r.id.slice(0, 8),
@@ -115,6 +166,8 @@ export async function getLiveOpenLoops(): Promise<OpenLoopsSnapshot & { live: bo
       priority: r.priority,
       priority_reason: r.priority_reason,
       created_at: new Date(r.created_at).toISOString(),
+      blocked_reason: reason,
+      blocked_by_labels: labels.length > 0 ? labels : undefined,
     };
   });
 

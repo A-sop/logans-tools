@@ -195,13 +195,17 @@
 .popText { overflow-wrap: anywhere; }
 .popCanonical,
 .popResume,
-.popPrompt {
+.popPrompt,
+.popBlocked,
+.popBlockedBy {
   font-family: var(--ol-mono);
   font-size: 0.68rem;
   color: var(--ol-muted);
   overflow-wrap: anywhere;
 }
 .popPrompt { color: var(--ol-open); }
+.popBlocked { color: var(--ol-hot); }
+.popBlockedBy { color: var(--ol-open); }
 .popMeta { grid-column: 2; font-family: var(--ol-mono); font-size: 0.68rem; color: var(--ol-muted); }
 .popEmpty { margin: 0.45rem 0; color: var(--ol-muted); font-size: 0.84rem; }
 

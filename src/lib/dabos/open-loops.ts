@@ -172,6 +172,13 @@ export type OpenLoopItem = {
   priority?: number | null;
   priority_reason?: string | null;
   created_at?: string;
+  /** Named blocker prose from ingest_meta (status=blocked). */
+  blocked_reason?: string | null;
+  /**
+   * Resolved blocked_by entries for UI: founder-a5 stays the label;
+   * UUIDs become short id + title.
+   */
+  blocked_by_labels?: string[];
 };
 
 /** Visible Ctrl+F id: Neon uuid prefix, else full snapshot/drain id (do not chop slugs). */

@@ -102,7 +102,10 @@ function loopPrompt(item: OpenLoopItem): string | undefined {
 function LoopDetailFields({ item, showEmpty = false }: { item: OpenLoopItem; showEmpty?: boolean }) {
   const prompt = loopPrompt(item);
   const sid = loopShortId(item);
-  const hasExtra = Boolean(item.canonical || item.resume || prompt || item.priority_reason);
+  const blockedBy = item.blocked_by_labels?.length ? item.blocked_by_labels.join('; ') : '';
+  const hasExtra = Boolean(
+    item.canonical || item.resume || prompt || item.priority_reason || item.blocked_reason || blockedBy
+  );
   return (
     <>
       <span className={styles.popCanonical}>
@@ -112,6 +115,10 @@ function LoopDetailFields({ item, showEmpty = false }: { item: OpenLoopItem; sho
       {item.priority_reason ? (
         <span className={styles.popCanonical}>{priorityLabel(item.priority)} — {item.priority_reason}</span>
       ) : null}
+      {item.blocked_reason ? (
+        <span className={styles.popBlocked}>Blocked: {item.blocked_reason}</span>
+      ) : null}
+      {blockedBy ? <span className={styles.popBlockedBy}>Waiting on: {blockedBy}</span> : null}
       {item.canonical ? <span className={styles.popCanonical}>SSOT: {item.canonical}</span> : null}
       {item.resume ? <span className={styles.popResume}>Resume: {item.resume}</span> : null}
       {prompt ? <span className={styles.popPrompt}>{prompt}</span> : null}
@@ -409,7 +416,7 @@ function PrayerDrum({
 
 function itemMatchesQuery(item: OpenLoopItem, q: string): boolean {
   if (!q) return true;
-  const hay = `${loopShortId(item)} ${item.id} ${loopTitle(item)} ${item.why} ${item.canonical} ${item.resume}`.toLowerCase();
+  const hay = `${loopShortId(item)} ${item.id} ${loopTitle(item)} ${item.why} ${item.canonical} ${item.resume} ${item.blocked_reason ?? ''} ${(item.blocked_by_labels ?? []).join(' ')}`.toLowerCase();
   return hay.includes(q);
 }
 
@@ -495,6 +502,9 @@ function UrgencyList({
                       {item.status ? ` · ${item.status}` : ''}
                       {` · ${item.heat}`}
                       {item.created_at ? ` · ${ageLabel(item.created_at)}` : ''}
+                      {item.blocked_by_labels?.length
+                        ? ` · wait ${item.blocked_by_labels.map((l) => l.split(' · ')[0]).join(', ')}`
+                        : ''}
                     </span>
                     <span className={styles.urgencyDetailsHint}>Details</span>
                   </summary>
