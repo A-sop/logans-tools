@@ -85,3 +85,7 @@ next-env.d.ts
 # HWW local summaries (never commit real health/finance numbers)
 hww-summary*.json
 
+
+# Held until gh auth has workflow scope
+.github/workflows/*.pending-workflow-scope
+
