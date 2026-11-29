@@ -34,6 +34,12 @@ import {
   OWNER_POST,
   readCheckoutSyncState,
   checkoutSyncAlerts,
+  parseRenphoFlag,
+  formatRenphoAlert,
+  shouldTipRenphoToday,
+  parseRenphoTipped,
+  isRenphoNeedLine,
+  berlinDate,
   type CheckoutSyncState,
   type DigestInput,
   type FetchLike,
@@ -404,6 +410,85 @@ describe('buildDigest', () => {
     expect(d.markdown).toContain('Sun 01 Nov, 15:00 Berlin');
   });
 });
+
+
+describe('Renpho flag alerts', () => {
+  const staleFlag = {
+    kind: 'STALE',
+    detail: 'no new reading for 119h (latest 2026-11-24T07:24:07+00:00, threshold 48h)',
+    latestReadingAt: '2026-11-24T07:24:07+00:00',
+  };
+  const now = new Date('2026-11-29T19:15:00Z'); // 20:15 Berlin
+
+  it('parseRenphoFlag reads STALE and FAILED and ignores other kinds', () => {
+    expect(parseRenphoFlag(null)).toBeNull();
+    expect(parseRenphoFlag('{"kind":"STALE","latest_reading_at":"2026-11-24T07:24:07+00:00"}')).toEqual({
+      kind: 'STALE',
+      detail: undefined,
+      latestReadingAt: '2026-11-24T07:24:07+00:00',
+      flaggedAt: undefined,
+    });
+    expect(parseRenphoFlag('{"kind":"FAILED","detail":"Login failed: code=-114"}')?.kind).toBe('FAILED');
+    expect(parseRenphoFlag('{"kind":"OK"}')).toBeNull();
+    expect(parseRenphoFlag('not-json')?.kind).toBe('FAILED');
+  });
+
+  it('formatRenphoAlert uses the date only (no body-comp values)', () => {
+    const line = formatRenphoAlert(staleFlag, now);
+    expect(line).toBe(
+      'Renpho weigh-in overdue: no new cloud reading for 5 days (latest 24 Nov 2026)'
+    );
+    expect(line).not.toMatch(/\d+(\.\d+)?\s*kg/);
+    expect(formatRenphoAlert({ kind: 'FAILED', detail: 'Login failed: code=-114' }, now)).toBe(
+      'Renpho sync failed: Login failed: code=-114'
+    );
+  });
+
+  it('tips at most once per Berlin day per kind', () => {
+    expect(shouldTipRenphoToday(null, now, 'STALE')).toBe(true);
+    expect(shouldTipRenphoToday({ berlinDate: '2026-11-29', kind: 'STALE' }, now, 'STALE')).toBe(false);
+    expect(shouldTipRenphoToday({ berlinDate: '2026-11-28', kind: 'STALE' }, now, 'STALE')).toBe(true);
+    expect(shouldTipRenphoToday({ berlinDate: '2026-11-29', kind: 'STALE' }, now, 'FAILED')).toBe(true);
+  });
+
+  it('buildDigest puts a new STALE flag in needsLogan and machineAlerts', () => {
+    const d = buildDigest(baseInput({ now, renphoFlag: staleFlag, renphoLastTipped: null }));
+    const line = formatRenphoAlert(staleFlag, now);
+    expect(d.json.needsLogan[0]).toBe(line);
+    expect(d.json.machineAlerts).toContain(line);
+    expect(isRenphoNeedLine(d.json.needsLogan[0])).toBe(true);
+    const tip = buildTelegramTip(d);
+    expect(tip).toContain('Renpho weigh-in overdue');
+    expect(tip).toContain('needs you:1');
+  });
+
+  it('buildDigest keeps STALE as a machine alert only after it was tipped today', () => {
+    const d = buildDigest(
+      baseInput({
+        now,
+        renphoFlag: staleFlag,
+        renphoLastTipped: { berlinDate: '2026-11-29', kind: 'STALE' },
+      })
+    );
+    const line = formatRenphoAlert(staleFlag, now);
+    expect(d.json.needsLogan).not.toContain(line);
+    expect(d.json.machineAlerts).toContain(line);
+    expect(buildTelegramTip(d)).not.toContain('Renpho weigh-in overdue');
+  });
+
+  it('parseRenphoTipped reads the stamp file', () => {
+    expect(parseRenphoTipped(null)).toBeNull();
+    expect(parseRenphoTipped('{"berlin_date":"2026-11-29","kind":"STALE"}')).toEqual({
+      berlinDate: '2026-11-29',
+      kind: 'STALE',
+    });
+  });
+
+  it('berlinDate is YYYY-MM-DD in Europe/Berlin', () => {
+    expect(berlinDate(now)).toBe('2026-11-29');
+  });
+});
+
 
 describe('partitionMachineAlerts (PRD-014 Phase A)', () => {
   it('demotes desktop-portal / session noise and keeps actionable units', async () => {
@@ -848,6 +933,7 @@ describe('ln02 files and runner hygiene', () => {
         'DABOS_DIGEST_PULL_URL',
         'DABOS_DIGEST_TELEGRAM_BOT_TOKEN',
         'DABOS_DIGEST_TELEGRAM_CHAT_ID',
+        'DABOS_DIGEST_RENPHO_FLAG',
       ])
     );
   });

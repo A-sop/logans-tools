@@ -542,6 +542,10 @@ export type DigestInput = {
   checkoutSync: CheckoutSyncState | null;
   /** Open build orders (start → 24 h after finish). null = source unavailable. */
   openOrders: OpenOrderLine[] | null;
+  /** Renpho STALE/FAILED flag from ln02 fitness-sync (optional). */
+  renphoFlag?: RenphoFlagState | null;
+  /** Last Berlin day+kind the Renpho flag was included in a Telegram tip. */
+  renphoLastTipped?: { berlinDate: string; kind: string } | null;
   sourceErrors: Array<{ source: string; error: string }>;
 };
 
@@ -576,6 +580,98 @@ export type StatusDigest = {
     sourceErrors: Array<{ source: string; error: string }>;
   };
 };
+
+/** ln02 fitness-sync flag: no new Renpho cloud reading, or login/fetch failed. */
+export type RenphoFlagState = {
+  kind: 'STALE' | 'FAILED' | string;
+  detail?: string;
+  latestReadingAt?: string;
+  flaggedAt?: string;
+};
+
+export function parseRenphoFlag(text: string | null | undefined): RenphoFlagState | null {
+  if (!text?.trim()) return null;
+  try {
+    const j = JSON.parse(text) as Record<string, unknown>;
+    const kind = String(j.kind || '').toUpperCase();
+    if (kind !== 'STALE' && kind !== 'FAILED') return null;
+    return {
+      kind,
+      detail: typeof j.detail === 'string' ? j.detail : undefined,
+      latestReadingAt: typeof j.latest_reading_at === 'string' ? j.latest_reading_at : undefined,
+      flaggedAt: typeof j.flagged_at === 'string' ? j.flagged_at : undefined,
+    };
+  } catch {
+    return { kind: 'FAILED', detail: 'flag unreadable' };
+  }
+}
+
+export function parseRenphoTipped(
+  text: string | null | undefined
+): { berlinDate: string; kind: string } | null {
+  if (!text?.trim()) return null;
+  try {
+    const j = JSON.parse(text) as Record<string, unknown>;
+    const berlinDate = typeof j.berlin_date === 'string' ? j.berlin_date : '';
+    const kind = typeof j.kind === 'string' ? j.kind : '';
+    if (!berlinDate || !kind) return null;
+    return { berlinDate, kind };
+  } catch {
+    return null;
+  }
+}
+
+/** YYYY-MM-DD in Europe/Berlin. */
+export function berlinDate(d: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+function berlinDayLabel(d: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Berlin',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(d);
+}
+
+/** Human line for digest / Telegram. Date only — no weight or body-comp values. */
+export function formatRenphoAlert(flag: RenphoFlagState, now: Date): string {
+  if (flag.kind === 'STALE') {
+    let latestLabel = 'unknown date';
+    let ageH: number | null = null;
+    if (flag.latestReadingAt) {
+      const t = new Date(flag.latestReadingAt);
+      if (!Number.isNaN(t.getTime())) {
+        latestLabel = berlinDayLabel(t);
+        ageH = (now.getTime() - t.getTime()) / 36e5;
+      }
+    }
+    const days = ageH != null ? Math.max(1, Math.round(ageH / 24)) : null;
+    const ageBit = days != null ? ` for ${days} day${days === 1 ? '' : 's'}` : '';
+    return `Renpho weigh-in overdue: no new cloud reading${ageBit} (latest ${latestLabel})`;
+  }
+  const brief = (flag.detail || 'login or fetch error').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return `Renpho sync failed: ${brief}`;
+}
+
+export function isRenphoNeedLine(s: string): boolean {
+  return /^(Renpho weigh-in overdue:|Renpho sync failed:)/.test(s);
+}
+
+export function shouldTipRenphoToday(
+  lastTipped: { berlinDate: string; kind: string } | null | undefined,
+  now: Date,
+  kind: string
+): boolean {
+  if (!lastTipped) return true;
+  return !(lastTipped.berlinDate === berlinDate(now) && lastTipped.kind === kind);
+}
 
 export function berlinStamp(d: Date): string {
   const s = new Intl.DateTimeFormat('en-GB', {
@@ -659,6 +755,14 @@ export function buildDigest(input: DigestInput): StatusDigest {
   }
   for (const u of input.systemd?.failedUnits ?? []) machineAlerts.push(`failed unit ${u}`);
   machineAlerts.push(...checkoutSyncAlerts(input.checkoutSync));
+  if (input.renphoFlag) {
+    const line = formatRenphoAlert(input.renphoFlag, input.now);
+    machineAlerts.push(line);
+    if (shouldTipRenphoToday(input.renphoLastTipped, input.now, input.renphoFlag.kind)) {
+      // Front of the list so the ≤3-line Telegram tip includes it.
+      needsLogan.unshift(line);
+    }
+  }
 
   const failAtHead = failing.map((p) => prLine(p));
 
@@ -788,6 +892,8 @@ export async function collectDigestInput(deps: {
   unitFilter?: RegExp;
   repos?: readonly string[];
   checkoutSync?: { dir: string; readText: ReadText } | null;
+  renphoFlag?: { path: string; readText: ReadText } | null;
+  renphoLastTipped?: { berlinDate: string; kind: string } | null;
 }): Promise<DigestInput> {
   const sourceErrors: DigestInput['sourceErrors'] = [];
   const week = closedOrgWeek(deps.now);
@@ -837,6 +943,13 @@ export async function collectDigestInput(deps: {
     : null;
   if (!cs) sourceErrors.push({ source: 'checkout-sync', error: 'not configured' });
 
+  const rf = deps.renphoFlag;
+  let renphoFlag: RenphoFlagState | null = null;
+  if (rf) {
+    const text = await safe('renpho-flag', () => rf.readText(rf.path));
+    if (text) renphoFlag = parseRenphoFlag(text);
+  }
+
   return {
     now: deps.now,
     host: deps.host,
@@ -849,6 +962,8 @@ export async function collectDigestInput(deps: {
     systemd,
     checkoutSync,
     openOrders,
+    renphoFlag,
+    renphoLastTipped: deps.renphoLastTipped ?? null,
     sourceErrors,
   };
 }

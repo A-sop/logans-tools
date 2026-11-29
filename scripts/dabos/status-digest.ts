@@ -30,11 +30,14 @@ import path from 'path';
 
 import { createDabosSql } from '../../src/lib/dabos/dabos-connection';
 import {
+  berlinDate,
   buildDigest,
   buildTelegramTip,
   collectDigestInput,
   errorText,
   insertDigestRow,
+  isRenphoNeedLine,
+  parseRenphoTipped,
   sendTelegramTip,
   type FetchLike,
   type ReadText,
@@ -86,6 +89,12 @@ async function main() {
     path.join(os.homedir(), '.local', 'state', 'dabos');
 
   const sql = dbUrl ? createDabosSql(dbUrl) : null;
+  const renphoFlagPath =
+    process.env.DABOS_DIGEST_RENPHO_FLAG?.trim() ||
+    path.join(os.homedir(), 'dabos-data', '!_HEALTH', 'renpho', 'RENPHO_FAILED.flag');
+  const renphoTippedPath = path.join(outDir, 'renpho-flag-tipped.json');
+  const renphoLastTipped = parseRenphoTipped(await readText(renphoTippedPath));
+
   const input = await collectDigestInput({
     now,
     host,
@@ -94,6 +103,8 @@ async function main() {
     run: systemdMode === 'user' ? runCommand : null,
     unitFilter: filter ? new RegExp(filter) : undefined,
     checkoutSync: { dir: checkoutSyncDir, readText },
+    renphoFlag: { path: renphoFlagPath, readText },
+    renphoLastTipped,
   });
   const digest = buildDigest(input);
 
@@ -136,7 +147,21 @@ async function main() {
       chatId: process.env.DABOS_DIGEST_TELEGRAM_CHAT_ID,
       fetchFn: fetch as unknown as FetchLike,
     });
-    if (tipResult.sent) tipStatus = 'ok';
+    if (tipResult.sent) {
+      tipStatus = 'ok';
+      const tipped = digest.json.needsLogan.find(isRenphoNeedLine);
+      if (tipped) {
+        const kind = tipped.startsWith('Renpho sync failed:') ? 'FAILED' : 'STALE';
+        writeAtomic(
+          renphoTippedPath,
+          JSON.stringify(
+            { berlin_date: berlinDate(now), kind, tipped_at: now.toISOString() },
+            null,
+            2
+          ) + '\n'
+        );
+      }
+    }
     else if (tipResult.reason === 'disabled') tipStatus = 'off';
     else if (tipResult.reason === 'missing_env') tipStatus = 'missing_env';
     else if (tipResult.reason === 'empty') tipStatus = 'empty';
