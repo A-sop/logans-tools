@@ -8,6 +8,7 @@ import {
   type OpenLoopItem,
   type OpenLoopsSnapshot,
 } from '@/lib/dabos/open-loops';
+import { unitKindFromMeta } from '@/lib/dabos/task-unit-kind';
 
 /**
  * Task statuses that count as open on the board (same set as countOpenTasks).
@@ -107,12 +108,14 @@ export async function getLiveOpenLoops(): Promise<OpenLoopsSnapshot & { live: bo
     ORDER BY priority ASC NULLS LAST, created_at ASC
   `) as TaskRow[];
 
+  // Stats: only atoms (or legacy rows without unit_kind=epic) count as closed production.
   const closedRows = (await sql`
     SELECT department_id,
            COUNT(*)::int AS closed_all,
            COUNT(*) FILTER (WHERE COALESCE(completed_at, updated_at) >= NOW() - INTERVAL '7 days')::int AS closed_7d
     FROM tasks
     WHERE status = 'done'
+      AND COALESCE(ingest_meta->>'unit_kind', 'atom') <> 'epic'
     GROUP BY department_id
   `) as { department_id: string | null; closed_all: number; closed_7d: number }[];
 
@@ -171,6 +174,7 @@ export async function getLiveOpenLoops(): Promise<OpenLoopsSnapshot & { live: bo
       created_at: new Date(r.created_at).toISOString(),
       blocked_reason: reason,
       blocked_by_labels: labels.length > 0 ? labels : undefined,
+      unit_kind: unitKindFromMeta(r.ingest_meta),
     };
   });
 

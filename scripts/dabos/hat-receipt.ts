@@ -49,16 +49,22 @@ async function main() {
   const summary = argValue(args, '--summary');
   const artifact = argValue(args, '--artifact');
 
+  const keepOpen = args.includes('--keep-open');
+  const midSitting = args.includes('--mid-sitting');
+
   if (!dept || !taskArg || !summary) {
     console.error(
-      'Usage: npm run dabos:hat-receipt -- --dept DeptN --task <id> --summary "<text>" [--artifact <path>]'
+      'Usage: npm run dabos:hat-receipt -- --dept DeptN --task <id> --summary "<text>" [--artifact <path>] [--mid-sitting|--keep-open]'
+    );
+    console.error(
+      'Default: status=done + completed_at + basket=out (atom closes for /open stats). --mid-sitting: append receipt, stay doing, basket unchanged.'
     );
     process.exit(1);
   }
 
   const sql = createDabosSql(requireDatabaseUrl());
   const rows = await sql`
-    SELECT id::text AS id, basket
+    SELECT id::text AS id, basket, status, description, ingest_meta
     FROM tasks
     WHERE id::text = ${taskArg}
        OR (${taskArg.length >= 8} AND id::text LIKE ${`${taskArg}%`})
@@ -71,37 +77,83 @@ async function main() {
   }
 
   const taskId = String(rows[0].id);
-  const payload = {
-    task: taskId,
-    artifact: artifact,
-    host: os.hostname(),
-    commit: gitHead(),
-    dept,
-    summary,
-  };
+  const unitKind =
+    rows[0].ingest_meta &&
+    typeof rows[0].ingest_meta === 'object' &&
+    (rows[0].ingest_meta as { unit_kind?: string }).unit_kind === 'epic'
+      ? 'epic'
+      : 'atom';
+  const stamp = new Date().toISOString().slice(0, 16);
+  const receiptBlock = `\n\n---\n## RECEIPT ${dept} ${stamp} (${os.hostname()})\n${summary}${
+    artifact ? `\nArtifact: ${artifact}` : ''
+  }\n`;
 
-  await sql`
-    INSERT INTO role_runs (role_id, role_type, summary_json)
-    VALUES (
-      ${dept},
-      ${'department'},
-      ${JSON.stringify(payload)}::jsonb
-    )
-  `;
-
-  const updated = await sql`
-    UPDATE tasks
-    SET basket = 'out', updated_at = NOW()
-    WHERE id = ${taskId}::uuid
-    RETURNING id::text AS id, basket
-  `;
-
-  if (updated.length !== 1) {
-    console.error(`Receipt written but basket update missed task ${taskId}`);
-    process.exit(1);
+  if (midSitting || keepOpen) {
+    if (unitKind === 'epic') {
+      console.error('Refuse mid-sitting close on epic — close atom children for stats');
+      process.exit(1);
+    }
+    await sql`
+      UPDATE tasks
+      SET description = coalesce(description, '') || ${receiptBlock},
+          status = CASE WHEN status IN ('todo', 'open') THEN 'doing' ELSE status END,
+          updated_at = NOW()
+      WHERE id = ${taskId}::uuid
+    `;
+    const payload = {
+      task: taskId,
+      artifact: artifact,
+      host: os.hostname(),
+      commit: gitHead(),
+      dept,
+      summary,
+      mid_sitting: true,
+      unit_kind: unitKind,
+    };
+    await sql`
+      INSERT INTO role_runs (role_id, role_type, summary_json)
+      VALUES (${dept}, ${'department'}, ${JSON.stringify(payload)}::jsonb)
+    `;
+    console.log(`role_runs ${dept} task ${taskId} mid-sitting (status doing; not done)`);
+  } else {
+    if (unitKind === 'epic') {
+      console.error(
+        'Refuse hat-receipt done on epic — complete atom children (unit_kind=atom); epic flips when children out'
+      );
+      process.exit(1);
+    }
+    const payload = {
+      task: taskId,
+      artifact: artifact,
+      host: os.hostname(),
+      commit: gitHead(),
+      dept,
+      summary,
+      unit_kind: unitKind,
+      closes_atom: true,
+    };
+    await sql`
+      INSERT INTO role_runs (role_id, role_type, summary_json)
+      VALUES (${dept}, ${'department'}, ${JSON.stringify(payload)}::jsonb)
+    `;
+    const updated = await sql`
+      UPDATE tasks
+      SET description = coalesce(description, '') || ${receiptBlock},
+          status = 'done',
+          completed_at = NOW(),
+          basket = 'out',
+          updated_at = NOW()
+      WHERE id = ${taskId}::uuid
+      RETURNING id::text AS id, basket, status
+    `;
+    if (updated.length !== 1) {
+      console.error(`Receipt written but update missed task ${taskId}`);
+      process.exit(1);
+    }
+    console.log(
+      `role_runs ${dept} task ${taskId} status ${updated[0].status} basket ${updated[0].basket} (atom done → /open closed)`
+    );
   }
-
-  console.log(`role_runs ${dept} task ${taskId} basket ${updated[0].basket}`);
 
   if ('end' in sql && typeof sql.end === 'function') {
     await sql.end({ timeout: 5 });

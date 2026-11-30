@@ -9,6 +9,11 @@ import type { Sql } from '@/lib/dabos/db';
 import { preparePendingIngestMeta } from '@/lib/dabos/comm-center/write-pending';
 import type { PendingMeta } from '@/lib/dabos/comm-center/pending';
 import { resolveIngestCycleFields } from '@/lib/dabos/ingest-cycle-meta';
+import {
+  detectMultiHatOwnership,
+  resolveUnitKind,
+  withUnitKindMeta,
+} from '@/lib/dabos/task-unit-kind';
 
 export function urlHash(url: string): string {
   return createHash('sha256').update(url).digest('hex').slice(0, 32);
@@ -333,6 +338,24 @@ export async function ingestCapture(
     ingestMeta = prepared.ingestMeta;
   }
 
+  const unitText = [title, description, input.text || ''].join('\n');
+  const multiHats = detectMultiHatOwnership(unitText);
+  const unitKind = resolveUnitKind({ text: unitText, meta: ingestMeta });
+  ingestMeta = withUnitKindMeta(ingestMeta, unitKind, {
+    child_depts: multiHats ?? undefined,
+  });
+
+  // Multi-hat ownership → Coord (Dept2) holds the epic unless an explicit DeptN tag won.
+  if (unitKind === 'epic' && multiHats?.length && !input.department_id && !parsed.department_id) {
+    department_id = 'Dept2';
+    const epicDept = await sql`
+      SELECT id, division_id FROM departments WHERE id = ${department_id} LIMIT 1
+    `;
+    if (epicDept[0]) {
+      division_id = String((epicDept[0] as { division_id: string }).division_id);
+    }
+  }
+
   const rows = await sql`
     INSERT INTO tasks (
       workspace_id,
@@ -376,6 +399,78 @@ export async function ingestCapture(
     title: string;
   };
 
+  const childIds: string[] = [];
+  if (unitKind === 'epic' && multiHats && multiHats.length >= 2) {
+    for (const childDept of multiHats) {
+      const childDeptRow = await sql`
+        SELECT id, division_id FROM departments WHERE id = ${childDept} LIMIT 1
+      `;
+      if (!childDeptRow[0]) continue;
+      const childDiv = String((childDeptRow[0] as { division_id: string }).division_id);
+      const childTitle = `${childDept} · atom for ${String(row.id).slice(0, 8)} · ${title.slice(0, 120)}`;
+      const childDesc = [
+        `Atom child of epic ${row.id}`,
+        `Parent: ${title}`,
+        '',
+        description.slice(0, 1500),
+        '',
+        `SSOT: neon://${row.id}`,
+        `Resume: *atom ${childDept}* / parent ${String(row.id).slice(0, 8)}`,
+      ].join('\n');
+      const childMeta = withUnitKindMeta(
+        {
+          mouth: input.mouth,
+          external_id: `${external_id}:atom:${childDept}`,
+          parent_id: String(row.id),
+          unit_kind: 'atom',
+          spawned_from_epic: true,
+          captured_at: new Date().toISOString(),
+          is_work: true,
+          is_agent: true,
+        },
+        'atom',
+        { parent_id: String(row.id) }
+      );
+      const childRows = await sql`
+        INSERT INTO tasks (
+          workspace_id, division_id, department_id, title, description,
+          type, status, priority, assigned_to, assigned_agent, basket,
+          ingest_source, ingest_external_id, ingest_meta
+        ) VALUES (
+          ${`ingest-${input.mouth}`},
+          ${childDiv},
+          ${childDept},
+          ${childTitle},
+          ${childDesc},
+          ${'agent'},
+          ${'todo'},
+          ${priority},
+          ${null},
+          ${'research'},
+          ${basket},
+          ${input.mouth},
+          ${`${external_id}:atom:${childDept}`},
+          ${JSON.stringify(childMeta)}
+        )
+        RETURNING id::text AS id
+      `;
+      if (childRows[0]) childIds.push(String((childRows[0] as { id: string }).id));
+    }
+    if (childIds.length) {
+      await sql`
+        UPDATE tasks
+        SET ingest_meta = coalesce(ingest_meta, '{}'::jsonb) || ${JSON.stringify({
+          child_ids: childIds,
+          blocked_reason: 'waiting on atom children',
+          blocked_by: childIds,
+        })}::jsonb,
+            status = 'blocked',
+            updated_at = now()
+        WHERE id = ${row.id}::uuid
+      `;
+    }
+  }
+
   try {
     await sql`
       INSERT INTO role_runs (role_id, role_type, summary_json)
@@ -388,6 +483,8 @@ export async function ingestCapture(
           task_id: row.id,
           external_id,
           department_id,
+          unit_kind: unitKind,
+          child_ids: childIds,
         })}
       )
     `;
@@ -396,6 +493,9 @@ export async function ingestCapture(
   }
 
   const short_id = String(row.id).slice(0, 8);
+  const summaryExtra = childIds.length
+    ? `${summarizeParts(input)}; epic→${childIds.length} atoms`
+    : summarizeParts(input);
   return {
     created: true,
     task_id: String(row.id),
@@ -406,7 +506,7 @@ export async function ingestCapture(
     title: row.title,
     ack: formatIngestAck({
       short_id,
-      summary: summarizeParts(input),
+      summary: summaryExtra,
       created: true,
     }),
   };

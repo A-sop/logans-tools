@@ -180,6 +180,8 @@ export type OpenLoopItem = {
    * JSON/machine token remains founder-a5 in ingest_meta.
    */
   blocked_by_labels?: string[];
+  /** atom = countable dept unit; epic = multi-hat umbrella (not a done-stat). */
+  unit_kind?: 'atom' | 'epic';
 };
 
 /** Visible Ctrl+F id: Neon uuid prefix, else full snapshot/drain id (do not chop slugs). */

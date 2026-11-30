@@ -112,13 +112,20 @@ function LoopDetailFields({ item, showEmpty = false }: { item: OpenLoopItem; sho
         ? `Waiting on: ${blockedBy}`
         : '';
   const hasExtra = Boolean(
-    item.canonical || item.resume || prompt || item.priority_reason || item.blocked_reason || blockedBy
+    item.canonical ||
+      item.resume ||
+      prompt ||
+      item.priority_reason ||
+      item.blocked_reason ||
+      blockedBy ||
+      item.unit_kind === 'epic'
   );
   return (
     <>
       <span className={styles.popCanonical}>
         Neon: <span className={styles.shortId}>{sid}</span>
         {item.id.length > 8 && item.id.includes('-') ? ` · ${item.id}` : ''}
+        {item.unit_kind === 'epic' ? ' · epic (not a dept done-stat)' : ' · atom'}
       </span>
       {item.priority_reason ? (
         <span className={styles.popCanonical}>{priorityLabel(item.priority)} — {item.priority_reason}</span>
