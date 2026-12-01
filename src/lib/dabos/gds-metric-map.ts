@@ -49,4 +49,5 @@ export const LEGACY_UNDER_STATS = [
   'plan_completion_rate',
   'conversions',
   'open_debts_eur',
+  'books_reconciled',
 ] as const;

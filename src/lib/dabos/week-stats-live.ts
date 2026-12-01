@@ -227,7 +227,7 @@ function buildPrimaryCoverage(
           : div === 'Div6'
             ? 'div-live fsm_commissions missing; check fsm-commissions-log + gfp-live new_cf'
             : div === 'Div1'
-              ? 'create dabos-registers/comms-handled-log.md'
+              ? 'create platform/registers/comms-handled-log.md'
               : undefined,
     });
   }

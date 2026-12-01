@@ -1,7 +1,7 @@
 /**
  * Division + department weekly/monthly stats → Neon (Dept03 / P03-1).
  * GDS keys: gds-metric-map.ts · counting rules: DABOS dept03-perception/stat-counting-rules.md
- * Optional week logs under dabos-registers; missing log → skip (to-report), present → 0 OK.
+ * Optional week logs under platform/registers (or DABOS_REGISTERS_ROOT); missing → skip (to-report), present → 0 OK.
  * Cron skips local-path metrics when files/DB are absent (no fake zeros from empty sandbox).
  */
 import { existsSync, readFileSync } from 'fs';
@@ -31,6 +31,7 @@ import {
   readOptionalText,
   sumAeEingereicht,
   sumEurLog,
+  sumBooksReconciledUnits,
   sumMarketResearchUnits,
   sumTradingResearchUnits,
 } from '@/lib/dabos/stat-log-counters';
@@ -45,8 +46,10 @@ export type DivisionWeeklyResult = {
 
 // Office defaults are Windows paths (C:\DATA, C:\Dev\DABOS). Override on a non-office
 // host (e.g. ln02 reading a Seagate mirror): DABOS_REGISTERS_ROOT, DABOS_REPO_ROOT.
+// SSOT: platform/registers (stat-counting-rules.md). Override with DABOS_REGISTERS_ROOT.
 const REGISTERS =
-  process.env.DABOS_REGISTERS_ROOT?.trim() || path.join('C:', 'DATA', '10_WORK', 'dabos-registers');
+  process.env.DABOS_REGISTERS_ROOT?.trim() ||
+  path.join('C:', 'DATA', '20_ADMIN', 'DABOS', 'platform', 'registers');
 const DABOS_REPO_ROOT = process.env.DABOS_REPO_ROOT?.trim() || path.join('C:', 'Dev', 'DABOS');
 
 /**
@@ -444,6 +447,7 @@ export async function postDivisionWeeklyStats(opts: {
   const tradingResearchLogPath = path.join(REGISTERS, 'trading-research-log.md');
   const marketResearchLogPath = path.join(REGISTERS, 'market-research-log.md');
   const aeEingereichtLogPath = path.join(REGISTERS, 'ae-eingereicht-log.md');
+  const booksReconciledLogPath = path.join(REGISTERS, 'books-reconciled-log.md');
 
   const contentStatus = readText(contentStatusPath);
   const pipeline = readText(pipelinePath);
@@ -491,6 +495,10 @@ export async function postDivisionWeeklyStats(opts: {
     readOptionalText(tradingResearchLogPath),
     window,
     true
+  );
+  const booksReconciled = sumBooksReconciledUnits(
+    readOptionalText(booksReconciledLogPath),
+    window
   );
   const marketResearch = sumMarketResearchUnits(
     readOptionalText(marketResearchLogPath),
@@ -659,6 +667,12 @@ export async function postDivisionWeeklyStats(opts: {
     metricKey: 'bills_paid_eur',
     source: 'bills-paid-log.md (Dept8 headline)',
   }, `Dept8.bills_paid_eur skipped — missing ${billsPaidLogPath}`);
+  pushOrNote(booksReconciled, {
+    divisionId: 'Div3',
+    departmentId: 'Dept8',
+    metricKey: 'books_reconciled',
+    source: 'books-reconciled-log.md Units (keepup|catchup; Dept8 substat)',
+  }, `Dept8.books_reconciled skipped — missing ${booksReconciledLogPath}`);
   pushOrNote(openDebts, {
     divisionId: 'Div3',
     departmentId: 'Dept7',
