@@ -64,7 +64,7 @@ export function resolveDiv1WikiRepoRoot(
 const SHIP_LOG = path.join(DABOS_REPO_ROOT, 'docs', 'registers', 'ship-log.md');
 const PUBLISH_LOG = path.join(DABOS_REPO_ROOT, 'docs', 'registers', 'publish-log.md');
 const VALIDATION = path.join(DABOS_REPO_ROOT, 'docs', 'registers', 'dept13-validation-checklists.md');
-const DEFAULT_PROVISO_DB = path.join('C:', 'Dev', 'proviso', 'data', 'proviso.db');
+const DEFAULT_PROVISO_DB = path.join('C:', 'DATA', '11_DVAG', 'Proviso', 'proviso.db');
 const LW_VB = 2106750;
 
 function readText(filePath: string): string | null {
