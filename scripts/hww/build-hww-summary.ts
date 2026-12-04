@@ -27,7 +27,7 @@ const BOOK = path.join(FINANCE, 'ldw-books.gnucash');
 const DEBTS = path.join(FINANCE, 'debt', 'debts.csv');
 const RUDIMENTS =
   process.env.PERSONAL_RUDIMENTS_PATH?.trim() ||
-  'C:\\DATA\\10_WORK\\dabos-registers\\personal-rudiments.md';
+  'C:\\DATA\\20_ADMIN\\DABOS\\platform\\registers\\personal-rudiments.md';
 
 type Rec = {
   stat: string;
