@@ -48,4 +48,5 @@ export const LEGACY_UNDER_STATS = [
   'qa_pass_rate',
   'conversions',
   'open_debts_eur',
+  'books_reconciled',
 ] as const;

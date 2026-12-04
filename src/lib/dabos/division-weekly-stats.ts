@@ -1,7 +1,7 @@
 /**
  * Division + department weekly/monthly stats → Neon (Dept03 / P03-1).
  * GDS keys: gds-metric-map.ts · counting rules: DABOS dept03-perception/stat-counting-rules.md
- * Optional week logs under 20_ADMIN/DABOS/platform/registers; missing log → skip (to-report), present → 0 OK.
+ * Optional week logs under 20_ADMIN/DABOS/platform/registers (or DABOS_REGISTERS_ROOT); missing log → skip (to-report), present → 0 OK.
  * Cron skips local-path metrics when files/DB are absent (no fake zeros from empty sandbox).
  */
 import { existsSync, readFileSync } from 'fs';
@@ -31,7 +31,7 @@ import {
   readOptionalText,
   sumAeEingereicht,
   sumEurLog,
-  sumLogColumn,
+  sumBooksReconciledUnits,
   sumMarketResearchUnits,
   sumTradingResearchUnits,
 } from '@/lib/dabos/stat-log-counters';
@@ -44,8 +44,8 @@ export type DivisionWeeklyResult = {
   notes: string[];
 };
 
-// Office default is the live register cabinet. Override on a non-office host
-// (e.g. ln02 reading a Seagate mirror): DABOS_REGISTERS_ROOT, DABOS_REPO_ROOT.
+// Office default is the live register cabinet (C:\DATA\20_ADMIN\DABOS\platform\registers).
+// Override on a non-office host (e.g. ln02 reading a Seagate mirror): DABOS_REGISTERS_ROOT, DABOS_REPO_ROOT.
 const REGISTERS =
   process.env.DABOS_REGISTERS_ROOT?.trim() ||
   path.join('C:', 'DATA', '20_ADMIN', 'DABOS', 'platform', 'registers');
@@ -428,7 +428,6 @@ export async function postDivisionWeeklyStats(opts: {
   const enrollmentsLogPath = path.join(REGISTERS, 'enrollments-log.md');
   const productSalesLogPath = path.join(REGISTERS, 'product-sales-log.md');
   const billsPaidLogPath = path.join(REGISTERS, 'bills-paid-log.md');
-  const booksReconciledLogPath = path.join(REGISTERS, 'books-reconciled-log.md');
   const fsmCommissionsLogPath = path.join(REGISTERS, 'fsm-commissions-log.md');
   const qualCashLogPath = path.join(REGISTERS, 'qual-cash-log.md');
   const despatchesLogPath = path.join(REGISTERS, 'despatches-cleared-log.md');
@@ -444,6 +443,7 @@ export async function postDivisionWeeklyStats(opts: {
   const tradingResearchLogPath = path.join(REGISTERS, 'trading-research-log.md');
   const marketResearchLogPath = path.join(REGISTERS, 'market-research-log.md');
   const aeEingereichtLogPath = path.join(REGISTERS, 'ae-eingereicht-log.md');
+  const booksReconciledLogPath = path.join(REGISTERS, 'books-reconciled-log.md');
 
   const contentStatus = readText(contentStatusPath);
   const pipeline = readText(pipelinePath);
@@ -466,7 +466,6 @@ export async function postDivisionWeeklyStats(opts: {
   const enrollments = countEnrollments(readOptionalText(enrollmentsLogPath), window);
   const productSales = countProductSalesQty(readOptionalText(productSalesLogPath), window);
   const billsPaid = sumEurLog(readOptionalText(billsPaidLogPath), window, 2);
-  const booksReconciled = sumLogColumn(readOptionalText(booksReconciledLogPath), window, 3);
   const fsmCommissions = sumEurLog(readOptionalText(fsmCommissionsLogPath), window, 3);
   const qualCash = sumEurLog(readOptionalText(qualCashLogPath), window, 2);
   const despatches = countEnrollments(readOptionalText(despatchesLogPath), window);
@@ -489,6 +488,10 @@ export async function postDivisionWeeklyStats(opts: {
     readOptionalText(tradingResearchLogPath),
     window,
     true
+  );
+  const booksReconciled = sumBooksReconciledUnits(
+    readOptionalText(booksReconciledLogPath),
+    window
   );
   const marketResearch = sumMarketResearchUnits(
     readOptionalText(marketResearchLogPath),
@@ -661,7 +664,7 @@ export async function postDivisionWeeklyStats(opts: {
     divisionId: 'Div3',
     departmentId: 'Dept8',
     metricKey: 'books_reconciled',
-    source: 'books-reconciled-log.md sum Units (substat)',
+    source: 'books-reconciled-log.md Units (keepup|catchup; Dept8 substat)',
   }, `Dept8.books_reconciled skipped — missing ${booksReconciledLogPath}`);
   pushOrNote(openDebts, {
     divisionId: 'Div3',
