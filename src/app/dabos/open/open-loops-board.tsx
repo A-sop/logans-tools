@@ -594,6 +594,7 @@ export function OpenLoopsBoard({
   workingConditions,
   filterDept,
   filterDiv,
+  ageBoard,
 }: {
   data: OpenLoopsSnapshot;
   live?: boolean;
@@ -603,6 +604,8 @@ export function OpenLoopsBoard({
   filterDept?: OpenLoopDept;
   /** Optional division slice: `/open?div=DivN` (alone or with dept). */
   filterDiv?: BoardDivisionId;
+  /** Live Neon unfinished × age scoreboard (same public.tasks table). */
+  ageBoard?: ReactNode;
 }) {
   const router = useRouter();
   const [heat, setHeat] = useState<HeatFilter>('all');
@@ -786,6 +789,7 @@ export function OpenLoopsBoard({
           </div>
         )}
         <AimRow data={data} heat={heat} setHeat={setHeat} live={live} />
+        {ageBoard}
         <label className={styles.searchWrap}>
           <span className={styles.searchLabel}>Find</span>
           <input
