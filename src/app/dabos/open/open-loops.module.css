@@ -153,6 +153,34 @@
 .deptCount { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--ol-mono); font-weight: 700; font-size: 0.95rem; }
 .hotDot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ol-hot); display: inline-block; }
 
+.backOrg {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--ol-line);
+  background: var(--ol-card);
+  color: var(--ol-ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.backOrg:hover { border-color: var(--ol-ink); background: #fff; }
+.scopeNote {
+  margin: 0 0 0.75rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--ol-line);
+  background: var(--ol-card);
+  font-size: 0.78rem;
+  color: var(--ol-muted);
+}
+.scopeNote code {
+  font-family: var(--ol-mono);
+  font-size: 0.72rem;
+  color: var(--ol-ink);
+}
+
 /* Compact popover from the card. */
 .popover {
   position: absolute;
@@ -175,6 +203,15 @@
 .popHead { display: flex; align-items: baseline; gap: 0.45rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--ol-line); }
 .popTitle { flex: 1; font-weight: 700; font-size: 0.88rem; }
 .popCount { font-family: var(--ol-mono); font-weight: 700; font-size: 0.82rem; }
+.popBoardLink {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ol-open);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.popBoardLink:hover { color: var(--ol-ink); }
 .popClose { border: 0; background: transparent; font-size: 1.2rem; line-height: 1; padding: 0.1rem 0.35rem; cursor: pointer; color: var(--ol-muted); }
 .popList { list-style: none; margin: 0; padding: 0.2rem 0 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .popItem {

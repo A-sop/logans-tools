@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import type { OpenLoopItem, OpenLoopsSnapshot } from '@/lib/dabos/open-loops';
+import type { OpenLoopDept, OpenLoopItem, OpenLoopsSnapshot } from '@/lib/dabos/open-loops';
 import { priorityLabel } from '@/lib/dabos/priority-bands';
 import { closedShare, itemDept, loopShortId, resolveGoals } from '@/lib/dabos/open-loops';
 import {
@@ -18,6 +20,36 @@ import styles from './open-loops.module.css';
 
 export type OpenOrgDept = { id: string; legacy_name: string; operational_name: string };
 export type OpenOrgDivision = { id: string; operational_name: string; departments: OpenOrgDept[] };
+
+/** Build shareable dept/div board URLs on the same /open wall (one public.tasks table). */
+export function openBoardHref(opts: { dept?: string; div?: string } = {}): string {
+  const params = new URLSearchParams();
+  if (opts.dept) params.set('dept', opts.dept);
+  if (opts.div) params.set('div', opts.div);
+  const q = params.toString();
+  return q ? `/dabos/open?${q}` : '/dabos/open';
+}
+
+function allowedDeptsForFilter(
+  org: OpenOrgDivision[],
+  filterDept?: OpenLoopDept,
+  filterDiv?: BoardDivisionId
+): Set<string> | null {
+  if (!filterDept && !filterDiv) return null;
+  let ids = new Set<string>();
+  if (filterDiv) {
+    const div = org.find((d) => d.id === filterDiv);
+    for (const d of div?.departments ?? []) ids.add(d.id);
+  }
+  if (filterDept) {
+    if (filterDiv) {
+      ids = ids.has(filterDept) ? new Set([filterDept]) : new Set();
+    } else {
+      ids = new Set([filterDept]);
+    }
+  }
+  return ids;
+}
 
 type HeatFilter = 'all' | 'hot' | 'open' | 'ship';
 
@@ -149,11 +181,13 @@ function TaskPopover({
   items,
   alignRight,
   onClose,
+  boardHref,
 }: {
   title: string;
   items: OpenLoopItem[];
   alignRight: boolean;
   onClose: () => void;
+  boardHref?: string;
 }) {
   return (
     <div
@@ -165,6 +199,11 @@ function TaskPopover({
       <div className={styles.popHead}>
         <span className={styles.popTitle}>{title}</span>
         <span className={styles.popCount}>{items.length}</span>
+        {boardHref ? (
+          <Link href={boardHref} className={styles.popBoardLink} onClick={(e) => e.stopPropagation()}>
+            Open board
+          </Link>
+        ) : null}
         <button type="button" className={styles.popClose} onClick={onClose} aria-label="Close">
           ×
         </button>
@@ -436,12 +475,17 @@ function itemMatchesQuery(item: OpenLoopItem, q: string): boolean {
 }
 
 /** Live query order is priority, then created_at. Within a priority, created_at ascending. */
-function loopsInPriorityOrder(data: OpenLoopsSnapshot, heat: HeatFilter, query = ''): OpenLoopItem[] {
+function loopsInPriorityOrder(
+  data: OpenLoopsSnapshot,
+  heat: HeatFilter,
+  query = '',
+  allowedDepts: Set<string> | null = null
+): OpenLoopItem[] {
   const all = [...data.hot, ...data.open, ...data.ship];
   const q = query.trim().toLowerCase();
-  const filtered = (heat === 'all' ? all : all.filter((i) => i.heat === heat)).filter((i) =>
-    itemMatchesQuery(i, q)
-  );
+  const filtered = (heat === 'all' ? all : all.filter((i) => i.heat === heat))
+    .filter((i) => (allowedDepts ? allowedDepts.has(itemDept(i)) : true))
+    .filter((i) => itemMatchesQuery(i, q));
   return filtered.toSorted((a, b) => {
     const pa = a.priority == null ? Number.POSITIVE_INFINITY : a.priority;
     const pb = b.priority == null ? Number.POSITIVE_INFINITY : b.priority;
@@ -481,12 +525,14 @@ function UrgencyList({
   data,
   heat,
   query,
+  allowedDepts = null,
 }: {
   data: OpenLoopsSnapshot;
   heat: HeatFilter;
   query: string;
+  allowedDepts?: Set<string> | null;
 }) {
-  const sections = prioritySections(loopsInPriorityOrder(data, heat, query));
+  const sections = prioritySections(loopsInPriorityOrder(data, heat, query, allowedDepts));
 
   return (
     <div className={styles.urgencyList} aria-label="Open loops by priority">
@@ -546,14 +592,21 @@ export function OpenLoopsBoard({
   live = false,
   org,
   workingConditions,
+  filterDept,
+  filterDiv,
 }: {
   data: OpenLoopsSnapshot;
   live?: boolean;
   org: OpenOrgDivision[];
   workingConditions?: Record<string, ConditionLabel | null>;
+  /** Deep-link dept board: `/open?dept=DeptN` (same public.tasks wall). */
+  filterDept?: OpenLoopDept;
+  /** Optional division slice: `/open?div=DivN` (alone or with dept). */
+  filterDiv?: BoardDivisionId;
 }) {
+  const router = useRouter();
   const [heat, setHeat] = useState<HeatFilter>('all');
-  /** Founder default = list; Deep = 3D drum (PRD-014 Phase B). */
+  /** Founder default = list; Deep = 3D drum (PRD-014 Phase B). Scoped dept/div views stay on list. */
   const [view, setView] = useState<'list' | 'drum'>('list');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -564,19 +617,25 @@ export function OpenLoopsBoard({
     closeTimer.current = setTimeout(() => setOpenId((v) => (v === id ? null : v)), 250);
   };
 
+  const allowedDepts = useMemo(
+    () => allowedDeptsForFilter(org, filterDept, filterDiv),
+    [org, filterDept, filterDiv]
+  );
+  const scoped = Boolean(allowedDepts);
+
   const byDept = useMemo(() => {
     const all = [...data.hot, ...data.open, ...data.ship];
     const q = query.trim().toLowerCase();
-    const filtered = (heat === 'all' ? all : all.filter((i) => i.heat === heat)).filter((i) =>
-      itemMatchesQuery(i, q)
-    );
+    const filtered = (heat === 'all' ? all : all.filter((i) => i.heat === heat))
+      .filter((i) => (allowedDepts ? allowedDepts.has(itemDept(i)) : true))
+      .filter((i) => itemMatchesQuery(i, q));
     const m = new Map<string, OpenLoopItem[]>();
     for (const i of filtered) {
       const d = itemDept(i);
       m.set(d, [...(m.get(d) ?? []), i]);
     }
     return m;
-  }, [data, heat, query]);
+  }, [data, heat, query, allowedDepts]);
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
@@ -602,6 +661,29 @@ export function OpenLoopsBoard({
   const total = [...byDept.values()].reduce((a, b) => a + b.length, 0);
   let openDept: OpenOrgDept | undefined;
   for (const d of org) for (const x of d.departments) if (x.id === openId) openDept = x;
+
+  let filterDeptMeta: OpenOrgDept | undefined;
+  let filterDivMeta: OpenOrgDivision | undefined;
+  if (filterDept) {
+    for (const d of org) {
+      const hit = d.departments.find((x) => x.id === filterDept);
+      if (hit) {
+        filterDeptMeta = hit;
+        break;
+      }
+    }
+  }
+  if (filterDiv) filterDivMeta = divById.get(filterDiv);
+
+  const scopedTitle = filterDept
+    ? `${deptNumberLabel(filterDept, { short: true })} · ${
+        filterDeptMeta ? deptRoleLabel(filterDeptMeta).replace(/-\n/g, '').replace(/\s*\n\s*/g, ' ') : filterDept
+      }`
+    : filterDiv
+      ? `${DIVISION_BAND_TITLE[filterDiv] ?? filterDiv}${
+          filterDivMeta ? ` · ${filterDivMeta.operational_name}` : ''
+        }`
+      : 'Open loops';
 
   const drumOrder: BoardDivisionId[] = [...DCO_DIVISION_IDS, ...ORG_DIVISION_IDS];
   const renderDivision = (id: BoardDivisionId) => {
@@ -650,9 +732,10 @@ export function OpenLoopsBoard({
                 type="button"
                 className={`${styles.deptCard} ${items.length === 0 ? styles.deptEmpty : ''} ${isOpen ? styles.deptActive : ''}`}
                 aria-expanded={isOpen}
+                title={`Open ${deptNumberLabel(dept.id, { short: true })} board`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setOpenId(isOpen ? null : dept.id);
+                  router.push(openBoardHref({ dept: dept.id }));
                 }}
               >
                 <span className={styles.deptNum}>{deptNumberLabel(dept.id, { short: true })}</span>
@@ -665,7 +748,6 @@ export function OpenLoopsBoard({
                   </span>
                 </span>
               </button>
-
             </div>
           );
         })}
@@ -673,28 +755,36 @@ export function OpenLoopsBoard({
     );
   };
 
+  const showDrum = !scoped && view === 'drum';
+
   return (
     <div className={styles.root} ref={rootRef}>
       <header className={styles.header}>
-        <h1 className={styles.title}>Open loops</h1>
-        <div className={styles.viewToggle} role="group" aria-label="Open view">
-          <button
-            type="button"
-            className={`${styles.viewBtn} ${view === 'list' ? styles.viewBtnActive : ''}`}
-            aria-pressed={view === 'list'}
-            onClick={() => setView('list')}
-          >
-            List
-          </button>
-          <button
-            type="button"
-            className={`${styles.viewBtn} ${view === 'drum' ? styles.viewBtnActive : ''}`}
-            aria-pressed={view === 'drum'}
-            onClick={() => setView('drum')}
-          >
-            Deep
-          </button>
-        </div>
+        <h1 className={styles.title}>{scoped ? scopedTitle : 'Open loops'}</h1>
+        {scoped ? (
+          <Link href={openBoardHref()} className={styles.backOrg}>
+            ← Org wall
+          </Link>
+        ) : (
+          <div className={styles.viewToggle} role="group" aria-label="Open view">
+            <button
+              type="button"
+              className={`${styles.viewBtn} ${view === 'list' ? styles.viewBtnActive : ''}`}
+              aria-pressed={view === 'list'}
+              onClick={() => setView('list')}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              className={`${styles.viewBtn} ${view === 'drum' ? styles.viewBtnActive : ''}`}
+              aria-pressed={view === 'drum'}
+              onClick={() => setView('drum')}
+            >
+              Deep
+            </button>
+          </div>
+        )}
         <AimRow data={data} heat={heat} setHeat={setHeat} live={live} />
         <label className={styles.searchWrap}>
           <span className={styles.searchLabel}>Find</span>
@@ -709,9 +799,16 @@ export function OpenLoopsBoard({
         </label>
       </header>
 
-      {view === 'list' ? (
-        <UrgencyList data={data} heat={heat} query={query} />
-      ) : (
+      {scoped ? (
+        <p className={styles.scopeNote}>
+          Dept board view on the same Neon <code>public.tasks</code> wall
+          {filterDept ? ` · ${filterDept}` : ''}
+          {filterDiv ? ` · ${filterDiv}` : ''}
+          {` · ${total} open`}
+        </p>
+      ) : null}
+
+      {showDrum ? (
         <div className={styles.drumWrap}>
           <div className={styles.boardDrum}>
             <div className={styles.execHeader}>
@@ -763,11 +860,14 @@ export function OpenLoopsBoard({
                   items={byDept.get(openDept.id) ?? []}
                   alignRight={false}
                   onClose={() => setOpenId(null)}
+                  boardHref={openBoardHref({ dept: openDept.id })}
                 />
               </div>
             ) : null}
           </div>
         </div>
+      ) : (
+        <UrgencyList data={data} heat={heat} query={query} allowedDepts={allowedDepts} />
       )}
     </div>
   );
