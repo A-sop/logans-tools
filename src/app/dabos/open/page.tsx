@@ -2,8 +2,11 @@ import { Cinzel, IBM_Plex_Mono, Inter } from 'next/font/google';
 import { redirect } from 'next/navigation';
 
 import { OpenLoopsBoard } from './open-loops-board';
+import { DivisionAgeBoardPanel } from './division-age-board';
 import { DEPT_ORDER, getOpenLoopsSnapshot, type OpenLoopDept } from '@/lib/dabos/open-loops';
 import { getLiveOpenLoops } from '@/lib/dabos/open-loops-live';
+import { getLiveDivisionAgeBoard } from '@/lib/dabos/division-age-board-live';
+import { emptyDivisionAgeBoard } from '@/lib/dabos/division-age-board';
 import { getDabosSql } from '@/lib/dabos/db';
 import type { OpenOrgDivision } from './open-loops-board';
 import { dabosConfigured } from '@/lib/dabos/server-data';
@@ -116,13 +119,12 @@ export default async function DabosOpenLoopsPage({ searchParams }: PageProps) {
   const filterDept = parseDept(deptRaw);
   const filterDiv = parseDiv(divRaw);
 
-  let data: Awaited<ReturnType<typeof getLiveOpenLoops>>;
-  try {
-    data = await getLiveOpenLoops();
-  } catch {
-    data = { ...getOpenLoopsSnapshot(), live: false };
-  }
-  const [workingConditions, org] = await Promise.all([loadWorkingConditions(), loadOrg()]);
+  const [data, ageBoard, workingConditions, org] = await Promise.all([
+    getLiveOpenLoops().catch(() => ({ ...getOpenLoopsSnapshot(), live: false as const })),
+    getLiveDivisionAgeBoard().catch(() => emptyDivisionAgeBoard()),
+    loadWorkingConditions(),
+    loadOrg(),
+  ]);
 
   return (
     <main className={`${display.variable} ${body.variable} ${mono.variable}`}>
@@ -133,6 +135,7 @@ export default async function DabosOpenLoopsPage({ searchParams }: PageProps) {
         workingConditions={workingConditions}
         filterDept={filterDept}
         filterDiv={filterDiv}
+        ageBoard={<DivisionAgeBoardPanel board={ageBoard} highlightDiv={filterDiv} />}
       />
     </main>
   );
