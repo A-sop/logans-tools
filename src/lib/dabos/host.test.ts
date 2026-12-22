@@ -11,7 +11,10 @@ describe('dabos host helpers', () => {
   it('detects dabos subdomain hosts', () => {
     expect(isDabosHost('dabos.logans.tools')).toBe(true);
     expect(isDabosHost('dabos.logans.tools:443')).toBe(true);
+    expect(isDabosHost('dabos.loganwilliams.com')).toBe(true);
+    expect(isDabosHost('dabos.loganwilliams.com:443')).toBe(true);
     expect(isDabosHost('logans.tools')).toBe(false);
+    expect(isDabosHost('www.loganwilliams.com')).toBe(false);
   });
 
   it('maps dabos app paths to subdomain paths', () => {
@@ -25,5 +28,6 @@ describe('dabos host helpers', () => {
     expect(isDabosAppPath('/')).toBe(false);
     expect(isLogansToolsApexHost('logans.tools')).toBe(true);
     expect(isLogansToolsApexHost('dabos.logans.tools')).toBe(false);
+    expect(isLogansToolsApexHost('dabos.loganwilliams.com')).toBe(false);
   });
 });

@@ -6,7 +6,7 @@ export function normalizeHost(host: string | null | undefined): string {
 
 export function isDabosHost(host: string | null | undefined, hostname?: string): boolean {
   const h = normalizeHost(host ?? hostname);
-  return h.startsWith('dabos.') || h === 'dabos.logans.tools';
+  return h.startsWith('dabos.');
 }
 
 export function isDabosAppPath(pathname: string): boolean {
@@ -18,7 +18,7 @@ export function isLogansToolsApexHost(hostname: string): boolean {
   return h === 'logans.tools' || h === 'www.logans.tools';
 }
 
-/** Map /dabos/... on apex to clean paths on dabos.logans.tools */
+/** Map /dabos/... on apex to clean paths on the DABOS subdomain. */
 export function dabosSubdomainPath(pathname: string): string {
   if (pathname === '/dabos') return '/';
   if (pathname.startsWith('/dabos/')) return pathname.slice('/dabos'.length) || '/';
