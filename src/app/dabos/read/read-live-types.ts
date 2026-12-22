@@ -93,6 +93,13 @@ export const READ_DIVISION_SIDEBAR_ORDER: BoardDivisionId[] = [
   'Div6',
 ];
 
+export type ReadOutKpis = {
+  payNow: number;
+  namedStack: number;
+  asOf: string;
+  source: 'csv' | 'neon';
+};
+
 export type ReadPagePayload = {
   summaryAnswer: string;
   weekLabel: string;
@@ -103,6 +110,7 @@ export type ReadPagePayload = {
   ventures: ReadVenturePane[];
   loopsLive: boolean;
   adCouncil: ReadAdCouncilCard | null;
+  outKpis: ReadOutKpis | null;
 };
 
 export function deptStatHoldStatus(dept: OrgBoardDepartment): FigureStatus {

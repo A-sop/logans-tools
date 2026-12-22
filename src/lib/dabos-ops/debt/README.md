@@ -1,7 +1,11 @@
 # Debt tracker (DABOS Ops)
 
 Ported from the CSV+Python tracker in `C:\DATA\20_ADMIN\!_FINANCE-TRACKER\debt`.
-Same numbers, now in DABOS: SQLite store, a `/dabos/debt` dashboard, and CLI scripts.
+`/dabos/debt` reads those CSVs **live** (plus `dashboard-overlay.json`) and polls
+`/api/dabos/debt/picture` every 15 seconds. Daily read (`/dabos/read`) polls
+`/api/dabos/debt/out-kpis` on the same interval so the Out now strip stays current
+without reloading the org board.
+SQLite remains optional history; it is not the dashboard source.
 
 ## Files
 - `debt-config.ts` — paths + default settings. DB lives **outside the repo** at
@@ -13,19 +17,17 @@ Same numbers, now in DABOS: SQLite store, a `/dabos/debt` dashboard, and CLI scr
 
 ## Use
 ```bash
-npm run debt:init      # create the DB + default settings
-npm run debt:import    # seed debts/bills/planned from the CSV tracker (+ history snapshot)
-npm run debt:report    # print a console summary
-npm run dev:webpack    # then open http://localhost:3001/dabos/debt
+npm run dabos:migrate  # debt_dashboard_snapshots for production
+npm run dev            # then open http://localhost:3100/dabos/debt
 ```
 
 ## Editing the numbers
-For now the **CSVs in `!_FINANCE-TRACKER\debt` remain the editable source**: edit a balance there,
-run `npm run debt:import`, and the DB + dashboard update (each import also writes a
-`balance_history` snapshot so totals can be trended over time).
+The **CSVs in `!_FINANCE-TRACKER\debt` remain the editable source**. Edit a balance or
+`dashboard-overlay.json`; the next dashboard load (or 15s refresh) picks it up. Local loads
+also write a Neon snapshot so `https://dabos.logans.tools/dabos/debt` can show the same picture.
 
-Settings (income, monthly budget, strategy) live in the `settings` table — change the strategy with
-e.g. a quick `debt:report` after updating, or set `strategy` to `snowball | avalanche | custom`.
+Settings (income, monthly budget, strategy) live in `config.json` next to the CSVs. The page
+reads them on each load. Strategy: `snowball | avalanche | custom`.
 
 ## Next (v2 ideas)
 - Inline edit UI on `/dabos/debt` (write back to SQLite) so the CSVs aren't needed.

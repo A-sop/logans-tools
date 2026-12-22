@@ -23,6 +23,7 @@ import {
   type ReadVenturePane,
 } from '@/app/dabos/read/read-live-types';
 import { humanStatLabel } from '@/app/dabos/read/read-metric-labels';
+import { DebtOutKpisLive } from '@/components/dabos/debt-out-kpis-live';
 
 const C = READ_PALETTE;
 
@@ -293,6 +294,8 @@ export function ReadDailyShell({
                 </p>
 
                 <ReadPrompt ref={promptRef} summaryAnswer={data.summaryAnswer} compact />
+
+                <DebtOutKpisLive initial={data.outKpis} borderColor={C.border} />
 
                 <div className="space-y-10">
                   {data.adCouncil ? <AdCouncilSection card={data.adCouncil} /> : null}

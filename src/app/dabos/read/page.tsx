@@ -8,6 +8,7 @@ import { getLiveOpenLoops } from '@/lib/dabos/open-loops-live';
 import { readLatestStatusDigest, readPendingApprovals } from '@/lib/dabos/status-digest';
 import { enrichDigestNeedItems } from '@/lib/dabos/digest-need-links';
 import { getDabosSql } from '@/lib/dabos/db';
+import { resolveDebtDashboard } from '@/lib/dabos-ops/debt/debt-resolve';
 import type { BoardDivisionId } from '@/lib/dabos/org-board-config';
 import type { OrgBoardDepartment } from '@/components/dabos/org-board/division-column';
 
@@ -456,6 +457,21 @@ export default async function DabosReadPage({
       };
     }
 
+    let outKpis: ReadPagePayload['outKpis'] = null;
+    try {
+      const debt = await resolveDebtDashboard();
+      if (debt) {
+        outKpis = {
+          payNow: debt.picture.payNow,
+          namedStack: debt.picture.namedStack,
+          asOf: debt.picture.asOf,
+          source: debt.source,
+        };
+      }
+    } catch {
+      outKpis = null;
+    }
+
     const payload: ReadPagePayload = {
       summaryAnswer: buildSummary({
         orgCondition,
@@ -473,6 +489,7 @@ export default async function DabosReadPage({
       statYear,
       referenceWeek: calendarWeek,
       adCouncil,
+      outKpis,
     };
 
     return <ReadLiveView data={payload} initialVenture={parseVenture(venture)} />;
