@@ -1,5 +1,7 @@
 import type { BillRecord, DebtRecord } from '@/lib/dabos-ops/debt/debt-types';
 import type { DebtOverlay } from '@/lib/dabos-ops/debt/debt-overlay';
+import { debtHeadline, type DebtHeadline } from '@/lib/dabos-ops/debt/debt-class';
+import { annotateOutLines } from '@/lib/dabos-ops/debt/debt-priority';
 
 export type OutBucket = 'pay_now' | 'hold' | 'stock' | 'skip';
 
@@ -12,6 +14,13 @@ export type OutLine = {
   dueDate?: string | null;
   note?: string | null;
   unknown?: boolean;
+  debtClass?: 'consumer' | 'education' | 'housing' | 'other';
+  /** Working annual rate as decimal. null = not on file. */
+  apr?: number | null;
+  rateBasis?: string | null;
+  inkassoEventuated?: boolean;
+  /** Contract / CSV minimum. Overlay and bills without a CSV row stay 0. */
+  minPayment?: number;
 };
 
 export type StadtConflict = {
@@ -33,6 +42,7 @@ export type OutPicture = {
   namedStack: number;
   namedStackLow: number;
   namedStackHigh: number;
+  headline?: DebtHeadline;
   stadt: StadtConflict | null;
   lines: OutLine[];
   skipped: OutLine[];
@@ -105,8 +115,8 @@ export function computeOutPicture(
   sourceMtimes: Record<string, string | null> = {},
   asOf: string = new Date().toISOString()
 ): OutPicture {
-  const lines: OutLine[] = [];
-  const skipped: OutLine[] = [];
+  const rawLines: OutLine[] = [];
+  const rawSkipped: OutLine[] = [];
   const activeDebts = debts.filter((d) => d.currentBalance > 0);
   const hasAdvocardMb = activeDebts.some((d) => /mahnbescheid/i.test(d.creditor) && isAdvocardName(d.creditor));
   const hasGedkDebt = activeDebts.some((d) => isGedkName(d.creditor));
@@ -136,7 +146,7 @@ export function computeOutPicture(
       bucket = 'stock';
     }
 
-    lines.push({
+    rawLines.push({
       id: `debt-${debt.id}`,
       name: debt.creditor,
       amount: round2(amount),
@@ -158,41 +168,41 @@ export function computeOutPicture(
     };
 
     if (bill.status === 'paid' || bill.status === 'planned' || bill.amount <= 0) {
-      skipped.push({ ...base, note: bill.status === 'paid' ? 'paid' : bill.note });
+      rawSkipped.push({ ...base, note: bill.status === 'paid' ? 'paid' : bill.note });
       continue;
     }
     if (staleBillMatch(overlay, bill) || billIsRolledOrSuperseded(bill)) {
-      skipped.push({ ...base, note: bill.note ?? 'stale or rolled' });
+      rawSkipped.push({ ...base, note: bill.note ?? 'stale or rolled' });
       continue;
     }
     if (hasAdvocardMb && isAdvocardName(bill.payee)) {
-      skipped.push({ ...base, note: 'Superseded by Mahnbescheid on debts.csv' });
+      rawSkipped.push({ ...base, note: 'Superseded by Mahnbescheid on debts.csv' });
       continue;
     }
     if (hasStadtDebt && isStadtName(bill.payee)) {
-      skipped.push({ ...base, note: 'Inside Stadt Köln stock — not additive' });
+      rawSkipped.push({ ...base, note: 'Inside Stadt Köln stock — not additive' });
       continue;
     }
     if (hasGedkDebt && isGedkName(bill.payee)) {
-      skipped.push({ ...base, note: 'Monthly tariff already inside GEDK arrears' });
+      rawSkipped.push({ ...base, note: 'Monthly tariff already inside GEDK arrears' });
       continue;
     }
     if (hasFaGbrDebt && (isFaGbrName(bill.payee) || /finanzamt/i.test(bill.payee) && /gbr/i.test(`${bill.payee} ${bill.note}`))) {
-      skipped.push({ ...base, note: 'Same FA GbR 312 already on debts.csv' });
+      rawSkipped.push({ ...base, note: 'Same FA GbR 312 already on debts.csv' });
       continue;
     }
     if (activeDebts.some((d) => namesMatch(d.creditor, bill.payee) && Math.abs(d.currentBalance - bill.amount) < 0.02)) {
-      skipped.push({ ...base, note: 'Same amount already on debts.csv' });
+      rawSkipped.push({ ...base, note: 'Same amount already on debts.csv' });
       continue;
     }
 
     const bucket: OutBucket = overlayHasName(overlay.holds, bill.payee) ? 'hold' : 'pay_now';
-    lines.push({ ...base, bucket });
+    rawLines.push({ ...base, bucket });
   }
 
   for (const [i, extra] of (overlay.extras ?? []).entries()) {
     if (!extra.payee || !extra.amount_eur) continue;
-    lines.push({
+    rawLines.push({
       id: `extra-${i}`,
       name: extra.payee,
       amount: round2(extra.amount_eur),
@@ -202,6 +212,9 @@ export function computeOutPicture(
       unknown: extra.unknown,
     });
   }
+
+  const lines = annotateOutLines(rawLines, overlay, debts);
+  const skipped = annotateOutLines(rawSkipped, overlay, debts);
 
   const payNowLines = lines.filter((l) => l.bucket === 'pay_now');
   const holdLines = lines.filter((l) => l.bucket === 'hold');
@@ -228,6 +241,7 @@ export function computeOutPicture(
     namedStack,
     namedStackLow: round2(payNowLow + holds + stock),
     namedStackHigh: round2(payNowHigh + holds + stock),
+    headline: debtHeadline(lines),
     stadt: stadtCfg
       ? {
           csv: stadtCfg.csv_eur ?? 0,

@@ -17,7 +17,7 @@ export default async function DabosDebtPage() {
     return (
       <main className="mx-auto max-w-4xl space-y-4 font-[family-name:var(--font-dabos-body)]">
         <h1 className="font-[family-name:var(--font-dabos-display)] text-2xl font-semibold tracking-tight text-[color:var(--dabos-on-canvas)]">
-          Debt &amp; Bills
+          Debtors open
         </h1>
         <p className="rounded-lg border border-border bg-card px-3 py-3 text-sm text-[color:var(--dabos-muted-on-surface)]">
           No live CSV tracker on this host and no Neon snapshot yet. Open this page on the laptop

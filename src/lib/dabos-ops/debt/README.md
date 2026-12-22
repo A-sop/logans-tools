@@ -27,7 +27,13 @@ The **CSVs in `!_FINANCE-TRACKER\debt` remain the editable source**. Edit a bala
 also write a Neon snapshot so `https://dabos.logans.tools/dabos/debt` can show the same picture.
 
 Settings (income, monthly budget, strategy) live in `config.json` next to the CSVs. The page
-reads them on each load. Strategy: `snowball | avalanche | custom`.
+reads them on each load. The headline and the four walk cards count open **consumer**, **education**, and **housing**
+debtors. KfW Kontostand already includes arrears, so KfW slices are not added
+on top of the headline total. The KPI cards still show the full out picture. **Stock** on this page is those education loans (KfW principal + HELP) parked off this
+week's pay-now queue. **Debt-free by** is the tracker month when those same consumer / education / housing debtors would clear at `monthly_debt_budget_eur` from `config.json`, following the selected payoff order. Holds stay gated; the date does not mean they are payable now. A rate not on file accrues no invented interest. The existing **Payoff order** card has a dropdown: **Dateline** (oldest
+due date), **Snowball** (smallest open balance), **Avalanche** (highest working interest).
+Working dates and rates live in `dashboard-overlay.json` `priority[]`. Inkasso fees and default
+interest rank only after they have been billed; Out now is not inflated with speculative costs.
 
 ## Next (v2 ideas)
 - Inline edit UI on `/dabos/debt` (write back to SQLite) so the CSVs aren't needed.

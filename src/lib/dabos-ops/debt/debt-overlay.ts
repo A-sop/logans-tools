@@ -9,6 +9,16 @@ export type OverlayExtra = {
   note?: string;
 };
 
+export type OverlayPriority = {
+  name: string;
+  due_date?: string | null;
+  /** Working annual rate as decimal. null = not on file. 0 = no interest eventuated. */
+  apr: number | null;
+  rate_basis?: string;
+  inkasso_eventuated?: boolean;
+  debt_class?: 'consumer' | 'education' | 'housing' | 'other';
+};
+
 export type OverlayStaleBill = {
   payee: string;
   due_date?: string;
@@ -30,6 +40,7 @@ export type DebtOverlay = {
   stock?: string[];
   stale_open_bills?: OverlayStaleBill[];
   extras?: OverlayExtra[];
+  priority?: OverlayPriority[];
 };
 
 export function loadDebtOverlay(seedDir: string): { overlay: DebtOverlay; mtime: string | null } {
