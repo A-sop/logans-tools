@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DABOS_READ_PATH,
+  dabosHostInternalPath,
   dabosSubdomainPath,
   isDabosAppPath,
   isDabosHost,
@@ -20,6 +22,16 @@ describe('dabos host helpers', () => {
   it('maps dabos app paths to subdomain paths', () => {
     expect(dabosSubdomainPath('/dabos')).toBe('/');
     expect(dabosSubdomainPath('/dabos/divisions/Div1')).toBe('/divisions/Div1');
+    expect(dabosSubdomainPath('/dabos/read')).toBe('/read');
+  });
+
+  it('lands dabos host root and /dabos on the charcoal daily read', () => {
+    expect(dabosHostInternalPath('/')).toBe(DABOS_READ_PATH);
+    expect(dabosHostInternalPath('/dabos')).toBe(DABOS_READ_PATH);
+    expect(dabosHostInternalPath('/read')).toBe('/dabos/read');
+    expect(dabosHostInternalPath('/open')).toBe('/dabos/open');
+    expect(dabosHostInternalPath('/dabos/open')).toBe('/dabos/open');
+    expect(dabosHostInternalPath('/dabos/read')).toBe('/dabos/read');
   });
 
   it('recognizes dabos routes and apex host', () => {

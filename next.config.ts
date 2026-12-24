@@ -37,7 +37,12 @@ const nextConfig: NextConfig = {
         {
           source: '/',
           has: dabosHostHas(value),
-          destination: '/dabos',
+          destination: '/dabos/read',
+        },
+        {
+          source: '/dabos',
+          has: dabosHostHas(value),
+          destination: '/dabos/read',
         },
         {
           source:

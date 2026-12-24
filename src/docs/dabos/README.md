@@ -31,7 +31,7 @@
    npm run dev:webpack
    ```
 
-5. Open **`https://dabos.logans.tools`** (production) or **`http://localhost:3100/dabos`** locally (`npm run dev` binds **3100** so Twenty CRM can keep **3000**) — no Logans.Tools header on DABOS routes.
+5. Open **`https://dabos.loganwilliams.com`** (canonical; alias **`https://dabos.logans.tools`**) for the charcoal daily read, or **`http://localhost:3100/dabos/read`** locally (`npm run dev` binds **3100** so Twenty CRM can keep **3000**) — no Logans.Tools header on DABOS routes.
 
 ## Shared ingest (I0)
 
@@ -90,7 +90,7 @@ Tier 0 API (shared): `/api/dabos/tier0/stats`, `board`, `approvals` — auth via
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
 CLERK_SECRET_KEY=sk_test_...
 NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
-NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/dabos
+NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/dabos/read
 DABOS_ALLOWED_EMAILS=logan.d.williams@gmail.com
 ```
 

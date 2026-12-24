@@ -24,7 +24,7 @@ npm run dev            # then open http://localhost:3100/dabos/debt
 ## Editing the numbers
 The **CSVs in `!_FINANCE-TRACKER\debt` remain the editable source**. Edit a balance or
 `dashboard-overlay.json`; the next dashboard load (or 15s refresh) picks it up. Local loads
-also write a Neon snapshot so `https://dabos.logans.tools/dabos/debt` can show the same picture.
+also write a Neon snapshot so `https://dabos.loganwilliams.com/dabos/debt` can show the same picture.
 
 Settings (income, monthly budget, strategy) live in `config.json` next to the CSVs. The page
 reads them on each load. The headline and the four walk cards count open **consumer**, **education**, and **housing**

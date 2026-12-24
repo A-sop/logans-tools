@@ -8,6 +8,7 @@ import {
 } from '@/lib/dabos/clerk-auth';
 import {
   dabosSubdomainPath,
+  dabosHostInternalPath,
   isDabosAppPath,
   isDabosHost,
   isLogansToolsApexHost,
@@ -199,14 +200,9 @@ function runAppProxy(request: NextRequest): NextResponse {
     requestHeaders.set(MARKETING_LAYOUT_HEADER, '1');
 
     const url = request.nextUrl.clone();
-    if (pathname === '/') {
-      url.pathname = '/dabos';
-      url.search = search ?? '';
-      return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
-    }
-
-    if (!pathname.startsWith('/dabos')) {
-      url.pathname = `/dabos${pathname.startsWith('/') ? pathname : `/${pathname}`}`;
+    const internalPath = dabosHostInternalPath(pathname);
+    if (internalPath !== pathname) {
+      url.pathname = internalPath;
       url.search = search ?? '';
       return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
     }
