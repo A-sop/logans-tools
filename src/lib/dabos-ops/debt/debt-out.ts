@@ -118,7 +118,7 @@ export function computeOutPicture(
   const rawLines: OutLine[] = [];
   const rawSkipped: OutLine[] = [];
   const activeDebts = debts.filter((d) => d.currentBalance > 0);
-  const hasAdvocardMb = activeDebts.some((d) => /mahnbescheid/i.test(d.creditor) && isAdvocardName(d.creditor));
+  const hasAdvocardMb = activeDebts.some((d) => /mahnbescheid|vollstreckungsbescheid/i.test(d.creditor) && isAdvocardName(d.creditor));
   const hasGedkDebt = activeDebts.some((d) => isGedkName(d.creditor));
   const hasFaGbrDebt = activeDebts.some((d) => isFaGbrName(d.creditor) || /versp/i.test(d.creditor));
   const hasStadtDebt = activeDebts.some((d) => isStadtName(d.creditor));
@@ -176,7 +176,7 @@ export function computeOutPicture(
       continue;
     }
     if (hasAdvocardMb && isAdvocardName(bill.payee)) {
-      rawSkipped.push({ ...base, note: 'Superseded by Mahnbescheid on debts.csv' });
+      rawSkipped.push({ ...base, note: 'Superseded by court instrument on debts.csv' });
       continue;
     }
     if (hasStadtDebt && isStadtName(bill.payee)) {

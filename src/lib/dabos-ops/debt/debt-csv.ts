@@ -94,7 +94,7 @@ export function loadDebtCsvs(seedDir: string): {
       apr: csvNumber(r.apr),
       minPayment: csvNumber(r.min_payment_eur),
       payoffOrder: r.payoff_order ? csvNumber(r.payoff_order) : null,
-      inCollections: /inkasso|mahnbescheid|collections/i.test(`${r.creditor} ${r.note ?? ''}`),
+      inCollections: /inkasso|mahnbescheid|vollstreckungsbescheid|collections/i.test(`${r.creditor} ${r.note ?? ''}`),
       note: r.note || null,
       updatedAt: debtsFile.mtime ?? '',
     }));
