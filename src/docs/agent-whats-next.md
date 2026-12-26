@@ -20,7 +20,7 @@ Use **average productivity** for new estimates. See `private/cost-estimate-refer
 
 ## Key docs
 
-- `CHAT-PRIMER.md` (project root) — New chat / "I'm back" / "I'm done for the day"
+- `AGENTS.md` (project root) + DABOS session-timestamps — New chat / "I'm back" / "I'm done for the day"
 - `src/docs/PROJECT-VALUE.md` — Total project value (German/European average Arbeiterbelastung; rate in `private/cost-estimate-reference.md`, €52/hr), optional value log
 - `src/docs/human-todos.md` — All human dev to-dos (one file)
 - `src/docs/n8n-setup.md` — n8n workflow setup guide (lesson 5.2)

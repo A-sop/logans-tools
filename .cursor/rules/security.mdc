@@ -1,7 +1,7 @@
 ---
 description: Security best practices for TypeScript development
 globs: ["**/*.ts","**/*.tsx"]
-alwaysApply: true
+alwaysApply: false
 ---
 
 When working with TypeScript files, enforce these security practices:

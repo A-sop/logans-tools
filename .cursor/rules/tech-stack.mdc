@@ -1,6 +1,6 @@
 ---
-description: Tech stack and framework conventions for this project
-alwaysApply: true
+description: When implementing, refactoring, or debugging app code in this repo — follow the Next.js / React / Tailwind stack conventions
+alwaysApply: false
 ---
 
 # Tech Stack

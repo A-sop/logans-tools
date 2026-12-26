@@ -1,6 +1,6 @@
 ---
-description: Design system for consistent UI styling
-alwaysApply: true
+description: When implementing or styling UI, components, or layout in this repo
+alwaysApply: false
 ---
 
 # Design System
