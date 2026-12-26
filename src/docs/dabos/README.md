@@ -45,9 +45,9 @@ Parallel IN-baskets → one Neon comm center (ESTO flap §F).
 
 ## Open loops dashboard
 
-Cross-project scan of founder-desk **OPEN-CHAT-BACKLOG** + **SHIP-BOARD** (not the Neon task board).
+Neon open wall (Clerk). `OPEN-CHAT-BACKLOG.md` is a stub, not the live list.
 
-- **URL:** `https://dabos.logans.tools/open` (nav: **Open**)
+- **URL:** `https://dabos.loganwilliams.com/open` (nav: **Open**; POST callers may use alias `https://dabos.logans.tools/open`)
 - **Refresh snapshot** (from a machine with DABOS cloned next to this repo, or set `DABOS_ROOT`):
 
   ```powershell

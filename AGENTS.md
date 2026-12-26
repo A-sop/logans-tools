@@ -20,7 +20,7 @@ Before production deploy: `npm run build` — apex marketing routes should be **
 This repo **ships product code**. The org foundation lives in **DABOS**.
 
 1. Read first: `C:\Dev\DABOS\docs\reference\dept20-organizing\agent-harness.md`
-2. Workspace: open **DABOS + this repo only** (use `DABOS-logans-tools.code-workspace`).
+2. Workspace: open **DABOS + this repo only** (use `DABOS-logans-tools.code-workspace`). Do not open five-root `DABOS-org-desk` unless the day spans companies.
 3. Env: `C:\Dev\DABOS\.env.local` (this repo’s `.env.local` must link there — `Link-DabosEnvLocal.ps1`).
 4. Template (names only): `C:\Dev\DABOS\docs\reference\dept09-assets\homelab-and-api-keys.template.env`
 5. Scripts: `C:\Dev\DABOS\scripts\deptNN-*` — Linear under `dept02-coordination/linear/`.
