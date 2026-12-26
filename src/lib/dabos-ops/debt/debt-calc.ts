@@ -25,8 +25,15 @@ function orderDebts(active: DebtRecord[], strategy: DebtSettings['strategy']): D
   return copy;
 }
 
+export type PayoffTarget = {
+  name: string;
+  balance: number;
+  apr: number;
+  minPayment: number;
+};
+
 function simulate(
-  ordered: DebtRecord[],
+  ordered: PayoffTarget[],
   monthlyBudget: number,
 ): { months: number; totalInterest: number; timeline: number[] } {
   const bals = new Map<string, number>();
@@ -34,10 +41,10 @@ function simulate(
   const mins = new Map<string, number>();
   const seq: string[] = [];
   for (const d of ordered) {
-    bals.set(d.creditor, d.currentBalance);
-    aprs.set(d.creditor, d.apr);
-    mins.set(d.creditor, d.minPayment);
-    seq.push(d.creditor);
+    bals.set(d.name, d.balance);
+    aprs.set(d.name, d.apr);
+    mins.set(d.name, d.minPayment);
+    seq.push(d.name);
   }
 
   let months = 0;
@@ -103,7 +110,15 @@ export function computeSummary(
 
   const feasible = settings.monthlyBudget >= totalMin;
   const sim = feasible
-    ? simulate(ordered, settings.monthlyBudget)
+    ? simulate(
+        ordered.map((d) => ({
+          name: d.creditor,
+          balance: d.currentBalance,
+          apr: d.apr,
+          minPayment: d.minPayment,
+        })),
+        settings.monthlyBudget,
+      )
     : { months: null as number | null, totalInterest: null as number | null, timeline: [] as number[] };
 
   const dti = settings.monthlyIncome > 0 ? (totalMin / settings.monthlyIncome) * 100 : 0;
@@ -131,5 +146,70 @@ export function computeSummary(
     freeDate: sim.months ? addMonths(asOf, sim.months) : null,
     order,
     balanceTimeline: sim.timeline,
+  };
+}
+
+function asOfDate(asOf: string): string {
+  return /^\d{4}-\d{2}-\d{2}/.test(asOf) ? asOf.slice(0, 10) : new Date().toISOString().slice(0, 10);
+}
+
+function dueKey(dueDate: string | null | undefined): string {
+  return dueDate && /^\d{4}-\d{2}-\d{2}$/.test(dueDate) ? dueDate : '9999-99-99';
+}
+
+export type ScopedDebtFree = {
+  feasible: boolean;
+  months: number | null;
+  freeDate: string | null;
+  totalMin: number;
+  unknownRateNames: string[];
+};
+
+export function computeScopedDebtFree(
+  debtors: {
+    name: string;
+    amount: number;
+    apr: number | null;
+    minPayment: number;
+    dueDate?: string | null;
+  }[],
+  monthlyBudget: number,
+  asOf: string,
+  mode: 'dateline' | 'snowball' | 'avalanche',
+): ScopedDebtFree {
+  const active = debtors.filter((d) => d.amount > 0);
+  const totalMin = Math.round(active.reduce((a, d) => a + d.minPayment, 0) * 100) / 100;
+  const unknownRateNames = active.filter((d) => d.apr == null).map((d) => d.name);
+  const ordered = [...active];
+  if (mode === 'snowball') {
+    ordered.sort((a, b) => a.amount - b.amount || dueKey(a.dueDate).localeCompare(dueKey(b.dueDate)) || a.name.localeCompare(b.name));
+  } else if (mode === 'avalanche') {
+    ordered.sort((a, b) => (b.apr ?? -1) - (a.apr ?? -1) || a.amount - b.amount || a.name.localeCompare(b.name));
+  } else {
+    ordered.sort(
+      (a, b) =>
+        dueKey(a.dueDate).localeCompare(dueKey(b.dueDate)) || a.amount - b.amount || a.name.localeCompare(b.name),
+    );
+  }
+  const feasible = monthlyBudget >= totalMin && monthlyBudget > 0;
+  if (!feasible) {
+    return { feasible: false, months: null, freeDate: null, totalMin, unknownRateNames };
+  }
+  const sim = simulate(
+    ordered.map((d) => ({
+      name: d.name,
+      balance: d.amount,
+      apr: d.apr ?? 0,
+      minPayment: d.minPayment,
+    })),
+    monthlyBudget,
+  );
+  const date = asOfDate(asOf);
+  return {
+    feasible: true,
+    months: sim.months,
+    freeDate: sim.months ? addMonths(date, sim.months) : null,
+    totalMin,
+    unknownRateNames,
   };
 }

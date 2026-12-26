@@ -31,7 +31,6 @@ const DIVISION_TRENDS: Record<
   Div4: { metric: 'shipped_outputs', base: 4, weeklyDelta: 0.6, noise: 0.3 },
   Div5: { metric: 'qa_pass_rate', base: 0.91, weeklyDelta: 0.001, noise: 0.008 },
   Div6: { metric: 'conversions', base: 72, weeklyDelta: -2.5, noise: 3 },
-  Div7: { metric: 'plan_completion_rate', base: 0.62, weeklyDelta: 0.012, noise: 0.015 },
 };
 
 /** Stat week close minus 1 ms (Thu 13:59:59.999 Berlin), same as the live posters (org-week.ts). */
@@ -50,6 +49,12 @@ function divisionValue(
 }
 
 async function main() {
+  if (process.env.DABOS_ALLOW_DEMO_STAT_SEED !== '1') {
+    console.error(
+      'Refusing demo seed. It writes synthetic division stats. Do not use it to fill gross income or plan_completion_rate.'
+    );
+    process.exit(1);
+  }
   loadEnvLocal();
   const url = process.env.DATABASE_URL;
   if (!url) {

@@ -8,6 +8,7 @@ describe('shouldUseMarketingLayout', () => {
     expect(shouldUseMarketingLayout('dabos.logans.tools:443', '/divisions/Div1', false)).toBe(
       true
     );
+    expect(shouldUseMarketingLayout('dabos.loganwilliams.com', '/', false)).toBe(true);
   });
 
   it('uses marketing layout on dabos and expat paths', () => {

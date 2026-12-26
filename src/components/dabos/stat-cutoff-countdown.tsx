@@ -63,6 +63,7 @@ export function StatCutoffCountdown({
       >
         <span className="text-[10px] font-medium uppercase tracking-wide opacity-80">Cutoff</span>
         <span
+          suppressHydrationWarning
           className={cn(
             'font-mono text-sm font-semibold tabular-nums tracking-tight',
             urgent ? 'text-amber-200' : 'text-[color:var(--dabos-on-canvas)]'
@@ -90,6 +91,7 @@ export function StatCutoffCountdown({
           Stat cutoff
         </span>
         <span
+          suppressHydrationWarning
           className={cn(
             'font-mono text-lg font-semibold tabular-nums tracking-tight',
             urgent ? 'text-amber-800 dark:text-amber-300' : 'text-foreground'

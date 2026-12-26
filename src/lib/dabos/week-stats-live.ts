@@ -227,7 +227,7 @@ function buildPrimaryCoverage(
           : div === 'Div6'
             ? 'div-live fsm_commissions missing; check fsm-commissions-log + gfp-live new_cf'
             : div === 'Div1'
-              ? 'create dabos-registers/comms-handled-log.md'
+              ? 'append comms-handled-log.md under 20_ADMIN/DABOS/platform/registers'
               : undefined,
     });
   }

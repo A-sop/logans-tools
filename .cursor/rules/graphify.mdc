@@ -1,6 +1,6 @@
 ---
-description: graphify knowledge graph context
-alwaysApply: true
+description: Before codebase or architecture exploration, query the graphify knowledge graph (query/path/explain). Trigger on architecture questions, how does X work, dependency questions.
+alwaysApply: false
 ---
 
 This project has a graphify knowledge graph at graphify-out/.

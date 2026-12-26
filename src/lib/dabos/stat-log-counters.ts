@@ -1,5 +1,5 @@
 /**
- * Counters for optional weekly logs under dabos-registers (and DABOS docs/registers mirrors).
+ * Counters for optional weekly logs under platform/registers (and DABOS docs/registers mirrors).
  * Missing file → null (to-report). Present file → number (0 OK).
  */
 import { existsSync, readFileSync } from 'fs';
@@ -122,6 +122,28 @@ export function sumMarketResearchUnits(md: string | null, window: WeekWindow): n
   for (const row of dataRows(md)) {
     const c = cells(row);
     if (!isEntryInClosedOrgWeek(c[0] ?? '', window)) continue;
+    const raw = (c[3] ?? '').replace(/[€,\s]/g, '');
+    const n = Number(raw);
+    sum += Number.isFinite(n) && raw !== '' ? n : 1;
+  }
+  return sum;
+}
+
+/**
+ * Books reconciled (Dept8 substat): | Date | Kind | Scope | Units | Note |
+ * Kind = keepup | catchup. Sum Units (blank = 1). Not GDS.
+ */
+export function sumBooksReconciledUnits(
+  md: string | null,
+  window: WeekWindow
+): number | null {
+  if (md == null) return null;
+  let sum = 0;
+  for (const row of dataRows(md)) {
+    const c = cells(row);
+    if (!isEntryInClosedOrgWeek(c[0] ?? '', window)) continue;
+    const kind = (c[1] ?? '').toLowerCase().trim();
+    if (kind !== 'keepup' && kind !== 'catchup') continue;
     const raw = (c[3] ?? '').replace(/[€,\s]/g, '');
     const n = Number(raw);
     sum += Number.isFinite(n) && raw !== '' ? n : 1;

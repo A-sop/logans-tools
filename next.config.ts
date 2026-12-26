@@ -1,6 +1,10 @@
 import type { NextConfig } from 'next';
 
-const dabosHost = [{ type: 'host' as const, value: 'dabos.logans.tools' }];
+const dabosHosts = ['dabos.logans.tools', 'dabos.loganwilliams.com'] as const;
+
+function dabosHostHas(value: (typeof dabosHosts)[number]) {
+  return [{ type: 'host' as const, value }];
+}
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
@@ -29,19 +33,24 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return {
-      beforeFiles: [
+      beforeFiles: dabosHosts.flatMap((value) => [
         {
           source: '/',
-          has: dabosHost,
-          destination: '/dabos',
+          has: dabosHostHas(value),
+          destination: '/dabos/read',
+        },
+        {
+          source: '/dabos',
+          has: dabosHostHas(value),
+          destination: '/dabos/read',
         },
         {
           source:
             '/:path((?!dabos|api|_next|favicon\\.ico|robots\\.txt|sitemap\\.xml|sign-in|sign-up|clerk_).*)',
-          has: dabosHost,
+          has: dabosHostHas(value),
           destination: '/dabos/:path',
         },
-      ],
+      ]),
     };
   },
   async headers() {
@@ -52,8 +61,10 @@ const nextConfig: NextConfig = {
     ];
     return [
       { source: '/dabos/:path*', headers: noStore },
-      { source: '/tasks/:path*', has: dabosHost, headers: noStore },
-      { source: '/artifacts/:path*', has: dabosHost, headers: noStore },
+      ...dabosHosts.flatMap((value) => [
+        { source: '/tasks/:path*', has: dabosHostHas(value), headers: noStore },
+        { source: '/artifacts/:path*', has: dabosHostHas(value), headers: noStore },
+      ]),
     ];
   },
 };

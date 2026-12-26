@@ -31,7 +31,7 @@
    npm run dev:webpack
    ```
 
-5. Open **`https://dabos.logans.tools`** (production) or **`http://localhost:3100/dabos`** locally (`npm run dev` binds **3100** so Twenty CRM can keep **3000**) — no Logans.Tools header on DABOS routes.
+5. Open **`https://dabos.loganwilliams.com`** (canonical; alias **`https://dabos.logans.tools`**) for the charcoal daily read, or **`http://localhost:3100/dabos/read`** locally (`npm run dev` binds **3100** so Twenty CRM can keep **3000**) — no Logans.Tools header on DABOS routes.
 
 ## Shared ingest (I0)
 
@@ -45,9 +45,9 @@ Parallel IN-baskets → one Neon comm center (ESTO flap §F).
 
 ## Open loops dashboard
 
-Cross-project scan of founder-desk **OPEN-CHAT-BACKLOG** + **SHIP-BOARD** (not the Neon task board).
+Neon open wall (Clerk). `OPEN-CHAT-BACKLOG.md` is a stub, not the live list.
 
-- **URL:** `https://dabos.logans.tools/open` (nav: **Open**)
+- **URL:** `https://dabos.loganwilliams.com/open` (nav: **Open**; POST callers may use alias `https://dabos.logans.tools/open`)
 - **Refresh snapshot** (from a machine with DABOS cloned next to this repo, or set `DABOS_ROOT`):
 
   ```powershell
@@ -60,12 +60,13 @@ Cross-project scan of founder-desk **OPEN-CHAT-BACKLOG** + **SHIP-BOARD** (not t
 
 ## Production URL
 
-**Canonical:** `https://dabos.logans.tools` (same Vercel project as `logans.tools`).
+**Canonical:** `https://dabos.loganwilliams.com` (same Vercel project as `logans.tools`).
+**Alias (no redirect):** `https://dabos.logans.tools` keeps serving the same app. POST callers (sipgate, Slack, ln02, HZR cron) can stay on the old host.
 
 1. **Push** `main` → Vercel auto-deploy.
-2. **Vercel** → Project → Settings → Domains → Add `dabos.logans.tools`.
-3. **DNS:** `CNAME` `dabos` → `cname.vercel-dns.com.` (or the target Vercel shows).
-4. Production visits to `logans.tools/dabos` redirect to the subdomain.
+2. **Vercel** → Project `logans-tools` → Settings → Domains → Add `dabos.loganwilliams.com` (and keep `dabos.logans.tools`).
+3. **DNS:** `loganwilliams.com` is on Vercel DNS. Wildcard `*` already points at Vercel; still assign the hostname on `logans-tools`. Leave MX / SPF / DKIM / DMARC alone.
+4. Production visits to `logans.tools/dabos` still redirect to `dabos.logans.tools`. Do not 308 `dabos.logans.tools` to the new host.
 
 **Local subdomain test:** add `127.0.0.1 dabos.logans.tools` to hosts, run dev server, open `http://dabos.logans.tools:3001/`.
 
@@ -81,7 +82,7 @@ Cross-project scan of founder-desk **OPEN-CHAT-BACKLOG** + **SHIP-BOARD** (not t
 Tier 0 API (shared): `/api/dabos/tier0/stats`, `board`, `approvals` — auth via `DABOS_TIER0_SECRET`. Sync: `DABOS/scripts/dept09-assets/ln02/Sync-Tier0Secret-Vercel-Ln02.ps1`.
 
 
-`/dabos`, `dabos.logans.tools`, and `/api/dabos/*` require Clerk sign-in. Only emails in `DABOS_ALLOWED_EMAILS` may access the board (default: `logan.d.williams@gmail.com`).
+`/dabos`, `dabos.loganwilliams.com`, `dabos.logans.tools`, and `/api/dabos/*` require Clerk sign-in. Only emails in `DABOS_ALLOWED_EMAILS` may access the board (default: `logan.d.williams@gmail.com`).
 
 **`.env.local` (add to existing DABOS vars):**
 
@@ -89,7 +90,7 @@ Tier 0 API (shared): `/api/dabos/tier0/stats`, `board`, `approvals` — auth via
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
 CLERK_SECRET_KEY=sk_test_...
 NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
-NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/dabos
+NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/dabos/read
 DABOS_ALLOWED_EMAILS=logan.d.williams@gmail.com
 ```
 
@@ -98,7 +99,7 @@ DABOS_ALLOWED_EMAILS=logan.d.williams@gmail.com
 1. Create or reuse a Clerk application for logans-tools.
 2. **Social connections → Google** — enable (see `src/docs/google-sign-in-setup.md`).
 3. **User & Authentication → Restrictions** — optional extra lock: disable sign-ups or restrict to allowlist.
-4. **Domains** — add `dabos.logans.tools`, `logans.tools`, `localhost:3100` (dev; port 3000 is Twenty on HZR).
+4. **Domains** — add `dabos.loganwilliams.com`, `dabos.logans.tools`, `logans.tools`, `localhost:3100` (dev; port 3000 is Twenty on HZR). Production Clerk currently allows `logans.tools` and its subdomains. `dabos.loganwilliams.com` is a different root, so it is on the instance `allowed_origins` list. Satellite domains need a paid Clerk plan and are not in use.
 5. **Vercel Production env** — use `pk_live_` / `sk_live_` keys; mirror redirect URLs above.
 
 Unauthenticated visits redirect to `/sign-in`. Wrong Gmail → 403 / access denied.

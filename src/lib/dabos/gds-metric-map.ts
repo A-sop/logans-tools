@@ -46,7 +46,7 @@ export const LEGACY_UNDER_STATS = [
   'taxable_income_eur',
   'shipped_outputs',
   'qa_pass_rate',
-  'plan_completion_rate',
   'conversions',
   'open_debts_eur',
+  'books_reconciled',
 ] as const;

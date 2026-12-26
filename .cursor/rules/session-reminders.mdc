@@ -1,12 +1,11 @@
 ---
-description: Session start reminder and end-of-day summary for the human
-globs: "**/*"
-alwaysApply: true
+description: When Logan says I'm back, new chat, just opened the project, or I'm done for the day / wrapping up — session start reminder or end-of-day summary
+alwaysApply: false
 ---
 
 # Session reminders
 
-**Single reference:** Project root **`CHAT-PRIMER.md`** (context for new chat + "I'm back" reminder + "I'm done for the day" behavior).
+**Single reference:** `AGENTS.md` + DABOS `.cursor/rules/session-timestamps.mdc`. Project `CHAT-PRIMER.md` is archived.
 
 **Session timestamps + git:** Follow **`C:\Dev\DABOS\.cursor\rules\session-timestamps.mdc`**. On open: Start + pull `main`. On close: End + **commit/push this repo’s real changes** to `origin/main` (and other touched roots); skip secrets.
 
@@ -15,15 +14,15 @@ alwaysApply: true
 If the user says things like **"I'm back"**, **"new chat"**, **"just opened the project"**, or **"remind me what I need to do"**:
 
 1. Run DABOS session **Start** + pull (see session-timestamps rule); show `**Session started:** …`.
-2. Read **`CHAT-PRIMER.md`** (section **"When you say I'm back / new chat"**).
-3. Give them a **short, friendly ELI5 reminder** (2–4 bullets): Node/deps (`npm install`), env (`.env.local` from `.env.example`), run app (`npm run dev`), human to-dos in `src/docs/human-todos.md`. Don’t paste the whole doc — summarize so they can get going fast.
+2. Read **`AGENTS.md`**.
+3. Give them a **short, friendly ELI5 reminder** (2–4 bullets): Node/deps (`npm install`), env (`.env.local` from `.env.example`), run app (`npm run dev`). Don’t paste the whole doc — summarize so they can get going fast.
 
 ## When the user says they're done for the day
 
 If the user says things like **"I'm done for the day"**, **"wrapping up"**, or **"that's it for today"**:
 
 1. Run DABOS session **End** + **commit/push this repo’s changes** (and other touched roots) per session-timestamps; show `**Session ended:** …`.
-2. Read **`CHAT-PRIMER.md`** (section **"When you say I'm done for the day"**) and **`src/docs/PROJECT-VALUE.md`** for numbers and currency.
+2. Read **`src/docs/PROJECT-VALUE.md`** for numbers and currency.
 3. **Session length:** Ask how long they’ve been working if not given. Use the number they give.
 4. **Valuation:** Three ledgers — SSOT `C:\Dev\DABOS\docs\reference\dept21-executive-director\founder-desk\cost-estimate-reference.md` (+ `PROJECT-VALUE.md`). **A** founder attention **€93.16/hr**. **B** hire-a-dev **€95/hr**. **C** CapEx avoided on PO register. Do not use retired €10 / €40 / €52 as live rates.
 5. **Always include in your reply:**

@@ -1,6 +1,7 @@
 # Deployment notes (Vercel)
 
 Production: **logans.tools** (Vercel project `logans-tools`).
+DABOS hosts: **dabos.loganwilliams.com** (canonical) and **dabos.logans.tools** (alias, no redirect).
 
 ## Static marketing + i18n (Fluid CPU)
 

@@ -40,6 +40,11 @@ const LINKS = [
     title: 'Approvals',
     blurb: 'Pending founder yes/no — open a row for prompt, context, Yes/No.',
   },
+  {
+    href: '/dabos/debt',
+    title: 'Debt & Bills',
+    blurb: 'Live out-total from the CSV tracker. Refreshes as the files change.',
+  },
 ] as const;
 
 function formatLastRun(iso: string | null): string {

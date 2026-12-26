@@ -17,6 +17,8 @@ const patchTaskSchema = z.object({
   assigned_agent: z.string().optional().nullable(),
   research_tier: z.number().int().min(1).max(2).optional(),
   budget_tokens: z.number().int().positive().optional().nullable(),
+  /** Shallow-merge into ingest_meta (atom/epic, blockers, receipt stamps). */
+  ingest_meta: z.record(z.unknown()).optional(),
 });
 
 export async function GET(_request: Request, context: RouteContext) {
@@ -71,6 +73,11 @@ export async function PATCH(request: Request, context: RouteContext) {
   const existing = await sql`SELECT id FROM tasks WHERE id = ${id}::uuid`;
   if (!existing[0]) return jsonError('Task not found', 404);
 
+  const metaPatch =
+    input.ingest_meta && Object.keys(input.ingest_meta).length > 0
+      ? JSON.stringify(input.ingest_meta)
+      : null;
+
   const rows = await sql`
     UPDATE tasks SET
       title = COALESCE(${input.title ?? null}, title),
@@ -81,6 +88,11 @@ export async function PATCH(request: Request, context: RouteContext) {
       assigned_agent = COALESCE(${input.assigned_agent ?? null}, assigned_agent),
       research_tier = COALESCE(${input.research_tier ?? null}, research_tier),
       budget_tokens = COALESCE(${input.budget_tokens ?? null}, budget_tokens),
+      ingest_meta = CASE
+        WHEN ${metaPatch}::text IS NOT NULL
+        THEN coalesce(ingest_meta, '{}'::jsonb) || ${metaPatch}::jsonb
+        ELSE ingest_meta
+      END,
       updated_at = NOW(),
       completed_at = CASE
         WHEN ${input.status ?? null} = 'done' THEN NOW()

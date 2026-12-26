@@ -1,8 +1,10 @@
 /**
- * Sync founder-desk open loops → src/data/dabos-open-loops.json
+ * Sync founder-desk markdown → src/data/dabos-open-loops.json (deploy FALLBACK only).
  *
- * Reads DABOS OPEN-CHAT-BACKLOG + SHIP-BOARD (local paths).
- * Run before deploy so Vercel has a fresh snapshot (no DABOS mount on Vercel).
+ * Live /open reads Neon (`open-loops-live.ts`). OPEN-CHAT-BACKLOG.md is a stub
+ * since 2026-11-28 (body in OPEN-CHAT-BACKLOG-ARCHIVE.md). This script still
+ * parses SHIP-BOARD + archive for offline/snapshot residue — do not treat the
+ * JSON as the open board.
  *
  *   npm run dabos:sync-open-loops
  *   DABOS_ROOT=C:\Dev\DABOS npm run dabos:sync-open-loops

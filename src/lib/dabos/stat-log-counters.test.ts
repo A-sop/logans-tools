@@ -5,6 +5,7 @@ import {
   countEnrollments,
   countPublishLogRows,
   sumAeEingereicht,
+  sumBooksReconciledUnits,
   sumEurLog,
   sumMarketResearchUnits,
   sumTradingResearchUnits,
@@ -80,6 +81,21 @@ describe('stat-log-counters', () => {
 | 2026-10-30 | trading | channels | 2 | ok |
 `;
     expect(sumMarketResearchUnits(md, WEEK)).toBe(3);
+  });
+
+  it('sums books_reconciled keepup/catchup units and ignores bad Kind', () => {
+    const empty = `| Date | Kind | Scope | Units | Note |\n|------|------|-------|-------|------|\n`;
+    expect(sumBooksReconciledUnits(empty, WEEK)).toBe(0);
+    expect(sumBooksReconciledUnits(null, WEEK)).toBeNull();
+    const md = `
+| Date | Kind | Scope | Units | Note |
+|------|------|-------|-------|------|
+| 2026-10-30 | keepup | 2026-W45 | 1 | Thu AM |
+| 2026-10-30 | catchup | 2022 Belege | 2 | gaps closed |
+| 2026-10-30 | thrash | x | 9 | ignore |
+| 2026-09-01 | keepup | old | 1 | outside |
+`;
+    expect(sumBooksReconciledUnits(md, WEEK)).toBe(3);
   });
 
   it('sums ae_eingereicht EH in window and returns 0 for empty present log', () => {

@@ -9,6 +9,11 @@ import { dabosConfigured, fetchDabosShell } from '@/lib/dabos/server-data';
 export const metadata: Metadata = {
   title: 'DABOS',
   description: 'Digital Agent Business Orchestrator System — founder operating surface',
+  formatDetection: {
+    telephone: false,
+    email: false,
+    address: false,
+  },
 };
 
 /** Clerk-gated; must not be CDN-cached as a signed-out 404. */
