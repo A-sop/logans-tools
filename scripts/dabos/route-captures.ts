@@ -4,7 +4,10 @@
  *   npx tsx scripts/dabos/route-captures.ts --plan <plan.json> --source telegram|youtube [--dry-run]
  *
  * Plan entries: { bundle, dept, owner, alt, kind, routed_reason, title, summary, urls }.
- * telegram: bundle = ingest_meta.wiki_bundle; youtube: bundle = ingest_external_id (video id).
+ * telegram: bundle id is the capture identity (`2026-…Z-msg-N` / `…-bm-N`), taken from
+ * ingest_meta.wiki_bundle, ingest_external_id, or a title that names exactly one bundle.
+ * ingest_source may be telegram or api. Description is not a key: parent pipeline cards
+ * list leftover ids there. youtube: bundle = ingest_external_id (video id).
  * Only open tasks still in Dept1 move. Every affected row is backed up first to
  * C:\DATA\10_WORK\dabos-rollback\<day>-route-captures.csv (batch column).
  * Empty captures ('[link]', '(media only)') get the fetched title/summary.
@@ -47,6 +50,44 @@ export function isEmptyTitle(title: string): boolean {
   return EMPTY_TITLES.has(t) || /^https?:\/\//.test(t);
 }
 
+const BUNDLE_RE = /\b(\d{4}-\d{2}-\d{2}T\d{4}Z-(?:msg|bm)-\d+)\b/gi;
+
+export function normalizeBundleId(raw: unknown): string | null {
+  const text = String(raw ?? '').replace(/\\/g, '/').replace(/\.md$/i, '');
+  const hits = [...text.matchAll(BUNDLE_RE)].map((m) => m[1]);
+  if (hits.length) return hits[hits.length - 1];
+  return null;
+}
+
+const PIPELINE_PARENT_ID = '3834b753-ce22-4b87-a651-8b37e0306690';
+
+function exactlyOneBundleId(raw: unknown): string | null {
+  const hits = [...String(raw ?? '').matchAll(BUNDLE_RE)].map((m) => m[1]);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+export function bundleKeys(task: {
+  id?: string | null;
+  ingest_meta?: { wiki_bundle?: string; capture_id?: string; bundle_id?: string } | null;
+  ingest_external_id?: string | null;
+  title?: string | null;
+}): string[] {
+  if (String(task.id ?? '') === PIPELINE_PARENT_ID) return [];
+  const keys = new Set<string>();
+  for (const raw of [
+    task.ingest_meta?.wiki_bundle,
+    task.ingest_meta?.capture_id,
+    task.ingest_meta?.bundle_id,
+    task.ingest_external_id,
+  ]) {
+    const one = exactlyOneBundleId(raw) || normalizeBundleId(raw);
+    if (one) keys.add(one);
+  }
+  const titleId = exactlyOneBundleId(task.title);
+  if (titleId) keys.add(titleId);
+  return [...keys];
+}
+
 async function main() {
   const planPath = arg('--plan');
   const source = arg('--source') || 'telegram';
@@ -57,13 +98,32 @@ async function main() {
   const depts = await sql`SELECT id, division_id FROM departments`;
   const divOf = new Map<string, string>(depts.map((d: any) => [String(d.id), String(d.division_id)]));
 
-  const open = await sql`
-    SELECT id, department_id, division_id, status, priority, title, description, ingest_external_id, ingest_meta
+  const open = source === 'telegram'
+    ? await sql`
+    SELECT id, department_id, division_id, status, priority, title, description, ingest_source, ingest_external_id, ingest_meta
+    FROM tasks
+    WHERE status NOT IN ('done', 'cancelled')
+      AND (
+        ingest_source IN ('telegram', 'api')
+        OR ingest_meta->>'wiki_bundle' IS NOT NULL
+        OR ingest_external_id ~ 'T[0-9]{4}Z-(msg|bm)-'
+        OR title ~ 'T[0-9]{4}Z-(msg|bm)-'
+      )`
+    : await sql`
+    SELECT id, department_id, division_id, status, priority, title, description, ingest_source, ingest_external_id, ingest_meta
     FROM tasks
     WHERE ingest_source = ${source} AND status NOT IN ('done', 'cancelled')`;
-  const key = (t: any) => (source === 'telegram' ? t.ingest_meta?.wiki_bundle : t.ingest_external_id);
   const byBundle = new Map<string, any>();
-  for (const t of open) if (key(t)) byBundle.set(String(key(t)), t);
+  const ranked = source === 'telegram'
+    ? [...open].sort((a, b) => Number(b.ingest_source === 'telegram') - Number(a.ingest_source === 'telegram'))
+    : open;
+  for (const t of ranked) {
+    const keys = source === 'telegram' ? bundleKeys(t) : [t.ingest_external_id].filter(Boolean);
+    for (const key of keys) {
+      const id = source === 'telegram' ? (normalizeBundleId(key) || String(key)) : String(key);
+      if (!byBundle.has(id)) byBundle.set(id, t);
+    }
+  }
 
   const batch = `route-captures-${source}-${new Date().toISOString().replace(/[:.]/g, '').slice(0, 15)}`;
   const day = new Date().toISOString().slice(0, 10);
@@ -74,7 +134,7 @@ async function main() {
   const updates: { t: any; item: PlanItem }[] = [];
   let missing = 0;
   for (const item of plan) {
-    const t = byBundle.get(item.bundle);
+    const t = byBundle.get(normalizeBundleId(item.bundle) || item.bundle);
     if (!t) { missing++; continue; }
     if (t.department_id !== 'Dept1') continue; // already owned elsewhere; never override another dept
     if (!divOf.has(item.dept)) throw new Error(`unknown dept ${item.dept}`);
@@ -125,8 +185,8 @@ async function main() {
     const urls = new Set<string>();
     for (const u of t.ingest_meta?.urls ?? []) urls.add(String(u));
     for (const u of String(t.description ?? '').match(/https?:\/\/\S+/g) ?? []) urls.add(u);
-    const b = t.ingest_source === 'telegram' ? t.ingest_meta?.wiki_bundle : null;
-    for (const u of (b && planUrls.get(b)) || []) urls.add(u);
+    const keys = bundleKeys(t);
+    for (const b of keys) for (const u of planUrls.get(b) || []) urls.add(u);
     for (const u of urls) groups.set(u, [...(groups.get(u) ?? []), t]);
   }
   const dupGroups = [...groups.entries()].filter(([, ts]) => new Set(ts.map((x: any) => x.id)).size > 1);
@@ -152,4 +212,7 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+const invoked = Boolean(process.argv[1]?.replace(/\\/g, '/').endsWith('/scripts/dabos/route-captures.ts'));
+if (invoked) {
+  main().catch((e) => { console.error(e); process.exit(1); });
+}
