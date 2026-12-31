@@ -546,7 +546,28 @@ export type DigestInput = {
   renphoFlag?: RenphoFlagState | null;
   /** Last Berlin day+kind the Renpho flag was included in a Telegram tip. */
   renphoLastTipped?: { berlinDate: string; kind: string } | null;
+  /** Counts-only mail brief + live IMAP counts. null = source unavailable. */
+  mailCounts?: MailCountsState | null;
   sourceErrors: Array<{ source: string; error: string }>;
+};
+
+export type MailBookCount = {
+  book: string;
+  inboxCount: number | null;
+  watchCount: number | null;
+  oldestDays: number | null;
+  count24h: number | null;
+  flagged24h: number | null;
+  newest: string | null;
+};
+
+export type MailCountsState = {
+  briefGeneratedAt: string | null;
+  liveGeneratedAt: string | null;
+  stale: boolean;
+  books: MailBookCount[];
+  liveInbox: number | null;
+  liveWatch: number | null;
 };
 
 export type DivisionSummary = {
@@ -849,6 +870,23 @@ export function buildDigest(input: DigestInput): StatusDigest {
       );
   } else L.push('- unavailable');
   L.push('');
+  L.push('## Mail counts');
+  const mail = input.mailCounts;
+  if (mail) {
+    if (mail.stale) L.push('- ALERT mail counts stale (>2 h)');
+    L.push(
+      `- brief generated ${mail.briefGeneratedAt ?? '—'}; live generated ${mail.liveGeneratedAt ?? '—'}`
+    );
+    if (mail.liveInbox !== null || mail.liveWatch !== null) {
+      L.push(`- live IMAP mail@: INBOX ${mail.liveInbox ?? '—'}; Watch ${mail.liveWatch ?? '—'}`);
+    }
+    for (const b of mail.books) {
+      L.push(
+        `- ${b.book}: INBOX ${b.inboxCount ?? '—'}; Watch ${b.watchCount ?? '—'}; oldest ${b.oldestDays ?? '—'} d; 24h ${b.count24h ?? '—'}; flagged ${b.flagged24h ?? '—'}; newest ${b.newest ?? '—'}`
+      );
+    }
+  } else L.push('- unavailable');
+  L.push('');
   const openSection = buildOpenOrdersSection(input.openOrders);
   if (openSection) L.push(openSection.trimEnd(), '');
   else {
@@ -876,6 +914,7 @@ export function buildDigest(input: DigestInput): StatusDigest {
       machineAlerts,
       checkoutSync: input.checkoutSync,
       openOrders: input.openOrders,
+      mailCounts: input.mailCounts ?? null,
       ownerPost: OWNER_POST,
       sourceErrors: input.sourceErrors,
     },
@@ -894,6 +933,7 @@ export async function collectDigestInput(deps: {
   checkoutSync?: { dir: string; readText: ReadText } | null;
   renphoFlag?: { path: string; readText: ReadText } | null;
   renphoLastTipped?: { berlinDate: string; kind: string } | null;
+  mailCounts?: { dir: string; readText: ReadText } | null;
 }): Promise<DigestInput> {
   const sourceErrors: DigestInput['sourceErrors'] = [];
   const week = closedOrgWeek(deps.now);
@@ -950,6 +990,12 @@ export async function collectDigestInput(deps: {
     if (text) renphoFlag = parseRenphoFlag(text);
   }
 
+  const mc = deps.mailCounts;
+  const mailCounts = mc
+    ? await safe('mail-counts', () => readMailCounts(mc.dir, mc.readText, deps.now))
+    : null;
+  if (!mc) sourceErrors.push({ source: 'mail-counts', error: 'not configured' });
+
   return {
     now: deps.now,
     host: deps.host,
@@ -964,7 +1010,86 @@ export async function collectDigestInput(deps: {
     openOrders,
     renphoFlag,
     renphoLastTipped: deps.renphoLastTipped ?? null,
+    mailCounts,
     sourceErrors,
+  };
+}
+
+const MAIL_STALE_MS = 2 * 60 * 60 * 1000;
+
+function numOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+function strOrNull(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() ? v : null;
+}
+
+/** Counts and ages only. Drops every other field so subjects and senders cannot leak. */
+export function parseMailBrief(text: string): {
+  generatedAt: string | null;
+  books: MailBookCount[];
+} {
+  const j = JSON.parse(text) as { generated_at?: unknown; accounts?: unknown };
+  const accounts = Array.isArray(j.accounts) ? j.accounts : [];
+  const books: MailBookCount[] = [];
+  for (const raw of accounts) {
+    if (!raw || typeof raw !== 'object') continue;
+    const a = raw as Record<string, unknown>;
+    const book = strOrNull(a.book);
+    if (!book) continue;
+    books.push({
+      book,
+      inboxCount: numOrNull(a.inbox_count),
+      watchCount: numOrNull(a.watch_count),
+      oldestDays: numOrNull(a.inbox_oldest_days),
+      count24h: numOrNull(a.count_24h),
+      flagged24h: numOrNull(a.action_required_24h),
+      newest: strOrNull(a.last_message_at),
+    });
+  }
+  return { generatedAt: strOrNull(j.generated_at), books };
+}
+
+export function parseMailLiveCounts(text: string): {
+  generatedAt: string | null;
+  inbox: number | null;
+  watch: number | null;
+} {
+  const j = JSON.parse(text) as {
+    generated_at?: unknown;
+    inbox?: { count?: unknown };
+    watch?: { count?: unknown };
+  };
+  return {
+    generatedAt: strOrNull(j.generated_at),
+    inbox: numOrNull(j.inbox?.count),
+    watch: numOrNull(j.watch?.count),
+  };
+}
+
+export async function readMailCounts(
+  dir: string,
+  readText: ReadText,
+  now: Date
+): Promise<MailCountsState> {
+  const briefText = await readText(`${dir.replace(/[\\/]$/, '')}/mail-brief-latest.json`);
+  const liveText = await readText(`${dir.replace(/[\\/]$/, '')}/mail-counts-live.json`);
+  if (!briefText && !liveText) throw new Error('mail-brief-latest.json and mail-counts-live.json missing');
+  const brief = briefText ? parseMailBrief(briefText) : { generatedAt: null, books: [] };
+  const live = liveText ? parseMailLiveCounts(liveText) : { generatedAt: null, inbox: null, watch: null };
+  const stamps = [brief.generatedAt, live.generatedAt]
+    .map((s) => (s ? Date.parse(s) : NaN))
+    .filter((n) => Number.isFinite(n));
+  const newest = stamps.length ? Math.max(...stamps) : NaN;
+  const stale = !Number.isFinite(newest) || now.getTime() - newest > MAIL_STALE_MS;
+  return {
+    briefGeneratedAt: brief.generatedAt,
+    liveGeneratedAt: live.generatedAt,
+    stale,
+    books: brief.books,
+    liveInbox: live.inbox,
+    liveWatch: live.watch,
   };
 }
 

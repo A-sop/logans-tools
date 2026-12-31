@@ -33,6 +33,7 @@ ORDER BY ran_at DESC LIMIT 1;
 | ln02 user timers | state, last/next trigger and last service result; failed user units by name |
 | ln02 checkout sync | `~/.local/state/dabos/checkout-sync.FAIL` and `checkout-sync.status.json` from logans-tools #59's sync; the FAIL flag is a machine alert naming the failing repos and the owner post |
 | Renpho weigh-in | ln02 `~/dabos-data/!_HEALTH/renpho/RENPHO_FAILED.flag` from fitness-sync (STALE = no new cloud reading for 48h, or FAILED = login/fetch error). Always a machine alert; also a “needs you” line (and therefore a Telegram tip bullet) at most once per Berlin day. Override path with `DABOS_DIGEST_RENPHO_FLAG`. No weight or body-comp values are included. |
+| Mail counts | `~/dabos/mail-triage/mail-brief-latest.json` and `mail-counts-live.json`. Per book: inbox/watch counts, oldest age, new in 24h, flagged, newest message, generated_at. Stale warning if generated_at is older than 2 h. Counts only: never subjects or senders. Override dir with `DABOS_DIGEST_MAIL_COUNTS_DIR`. |
 | Source errors | any source that could not be read this run |
 
 Dept13 verdicts are PASS or FAIL only. A review or comment body carries a verdict only when its

@@ -39,6 +39,9 @@ import {
   shouldTipRenphoToday,
   parseRenphoTipped,
   isRenphoNeedLine,
+  parseMailBrief,
+  parseMailLiveCounts,
+  readMailCounts,
   berlinDate,
   type CheckoutSyncState,
   type DigestInput,
@@ -315,6 +318,7 @@ function baseInput(over: Partial<DigestInput> = {}): DigestInput {
     checkoutSync: null,
     openOrders: [],
     sourceErrors: [],
+    mailCounts: null,
     ...over,
   };
 }
@@ -597,6 +601,36 @@ describe('ln02 checkout sync (logans-tools #59) in the digest', () => {
     expect(input.sourceErrors.map((e) => e.source)).not.toContain('checkout-sync');
   });
 
+  it('prints counts-only mail rows and a stale warning', () => {
+    const d = buildDigest(
+      baseInput({
+        mailCounts: {
+          briefGeneratedAt: '2026-11-01T10:00:00Z',
+          liveGeneratedAt: '2026-11-01T10:00:00Z',
+          stale: true,
+          liveInbox: 12,
+          liveWatch: 3,
+          books: [
+            {
+              book: 'gabc:example',
+              inboxCount: 4,
+              watchCount: 1,
+              oldestDays: 9,
+              count24h: 0,
+              flagged24h: 0,
+              newest: '2026-10-30T11:00:00Z',
+            },
+          ],
+        },
+      })
+    );
+    expect(d.markdown).toContain('## Mail counts');
+    expect(d.markdown).toContain('ALERT mail counts stale');
+    expect(d.markdown).toContain('gabc:example: INBOX 4');
+    expect(d.markdown).not.toMatch(/subject|sender|@logan/i);
+    expect(d.json.mailCounts?.liveInbox).toBe(12);
+  });
+
   it('the digest header names the owner post for a failed, missing or stale digest', () => {
     const d = buildDigest(baseInput());
     expect(d.markdown).toContain(
@@ -627,11 +661,49 @@ describe('collectDigestInput', () => {
       'neon open-orders',
       'systemd',
       'checkout-sync',
+      'mail-counts',
     ]);
     expect(d.markdown).toContain('## Source errors');
     expect(d.markdown).not.toContain('u:p@host');
     expect(d.markdown).toContain('<connection string>');
   });
+  it('parses mail briefs as counts only and drops subject fields', () => {
+    const brief = parseMailBrief(
+      JSON.stringify({
+        generated_at: '2026-12-31T13:30:02.800375+00:00',
+        accounts: [
+          {
+            book: 'gabc:example',
+            inbox_count: 222,
+            watch_count: null,
+            inbox_oldest_days: 412,
+            count_24h: 0,
+            action_required_24h: 0,
+            last_message_at: '2026-12-28T11:18:44+00:00',
+            subject: 'secret subject',
+            from: 'secret sender',
+          },
+        ],
+      })
+    );
+    expect(brief.books).toEqual([
+      {
+        book: 'gabc:example',
+        inboxCount: 222,
+        watchCount: null,
+        oldestDays: 412,
+        count24h: 0,
+        flagged24h: 0,
+        newest: '2026-12-28T11:18:44+00:00',
+      },
+    ]);
+    expect(JSON.stringify(brief)).not.toContain('secret');
+    const live = parseMailLiveCounts(
+      JSON.stringify({ generated_at: '2026-12-31T14:00:00Z', inbox: { count: 168 }, watch: { count: 207 } })
+    );
+    expect(live).toEqual({ generatedAt: '2026-12-31T14:00:00Z', inbox: 168, watch: 207 });
+  });
+
   it('redacts tokens in error text', () => {
     expect(errorText(new Error('bad github_pat_ABC123_x and ghp_abc'))).toBe(
       'bad <token> and <token>'
@@ -929,6 +1001,7 @@ describe('ln02 files and runner hygiene', () => {
         'DABOS_DIGEST_UNIT_FILTER',
         'DABOS_DIGEST_HOST',
         'DABOS_DIGEST_CHECKOUT_SYNC_DIR',
+        'DABOS_DIGEST_MAIL_COUNTS_DIR',
         'DABOS_DIGEST_TELEGRAM_TIP',
         'DABOS_DIGEST_PULL_URL',
         'DABOS_DIGEST_TELEGRAM_BOT_TOKEN',

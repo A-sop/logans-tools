@@ -17,6 +17,8 @@
  *   DABOS_DIGEST_HOST           default os.hostname()
  *   DABOS_DIGEST_CHECKOUT_SYNC_DIR  default ~/.local/state/dabos (reads only checkout-sync.FAIL and
  *                               checkout-sync.status.json from logans-tools #59's sync)
+ *   DABOS_DIGEST_MAIL_COUNTS_DIR    default ~/dabos/mail-triage (counts-only mail-brief-latest.json
+ *                               and mail-counts-live.json; never subjects or senders)
  * Telegram tip (opt-in; missing tip env = silent pull-only, not a failure — ruling 2026-11-08):
  *   DABOS_DIGEST_TELEGRAM_TIP=1     enable tip send after a successful file or Neon write
  *   DABOS_DIGEST_TELEGRAM_BOT_TOKEN Bot API token (secret)
@@ -105,6 +107,12 @@ async function main() {
     checkoutSync: { dir: checkoutSyncDir, readText },
     renphoFlag: { path: renphoFlagPath, readText },
     renphoLastTipped,
+    mailCounts: {
+      dir:
+        process.env.DABOS_DIGEST_MAIL_COUNTS_DIR?.trim() ||
+        path.join(os.homedir(), 'dabos', 'mail-triage'),
+      readText,
+    },
   });
   const digest = buildDigest(input);
 
